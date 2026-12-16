@@ -1,21 +1,6 @@
-// import app from './app'
-
 import app from "./app.js"
 import connectDB from "./config/db.js";
 import env from "./config/env.js";
-
-const port = env.PORT;
-
-
-
-const server = app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`)
-})
-
-
-
-
-
 
 const startServer = async (): Promise<void> => {
   try {
@@ -28,4 +13,5 @@ const startServer = async (): Promise<void> => {
     process.exit(1);
   }
 };
+
 startServer();

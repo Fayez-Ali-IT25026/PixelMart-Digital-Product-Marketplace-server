@@ -3,8 +3,8 @@ import env from './env.js';
 // import { env } from './env.js';
 const connectDB = async (): Promise<void> => {
   try {
-    await mongoose.connect(env.DATABASE_URL,{
-       dbName: 'parcel-pro',
+    await mongoose.connect(env.DB_URI, {
+      dbName: 'PIXELMART',
     });
     console.log('MongoDB connected successfully');
   } catch (error) {
