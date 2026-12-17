@@ -1,9 +1,13 @@
-import { Types } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
 import { escapeRegex } from '../../utils/query.js';
 import { userContact, userContactMap } from '../users/user.lookup.js';
-import { PUBLIC_PRODUCT_CLAUSE, type ProductLike } from './product.interface.js';
+import {
+  PUBLIC_PRODUCT_CLAUSE,
+  type IProduct,
+  type ProductLike,
+} from './product.interface.js';
 import { Product } from './product.model.js';
 import { toPublicProduct } from './product.serializer.js';
 import type { PublicListQueryInput } from './product.validation.js';
@@ -13,35 +17,81 @@ function toProductId(id: string) {
   return new Types.ObjectId(id);
 }
 
-/** Public listing - approved products only. */
-export async function listPublicProducts(query: PublicListQueryInput) {
-  const { search, category, page, limit } = query;
+/** Buyers see the discount price when it exists, otherwise the price. */
+const EFFECTIVE_PRICE = { $ifNull: ['$discountPrice', '$price'] };
 
-  const clauses: Record<string, unknown>[] = [PUBLIC_PRODUCT_CLAUSE];
+/**
+ * Public explore listing: approved products only, with search, category,
+ * price range, rating, file type, sorting and pagination applied in MongoDB.
+ */
+export async function listPublicProducts(query: PublicListQueryInput) {
+  const {
+    search,
+    category,
+    minPrice,
+    maxPrice,
+    rating,
+    fileType,
+    sort,
+    page,
+    limit,
+  } = query;
+
+  const clauses: QueryFilter<IProduct>[] = [PUBLIC_PRODUCT_CLAUSE];
+
   if (category) clauses.push({ category });
+  if (fileType) clauses.push({ fileType });
+  if (rating !== undefined && rating > 0) {
+    clauses.push({ ratingAverage: { $gte: rating } });
+  }
   if (search) {
     const pattern = new RegExp(escapeRegex(search), 'i');
     clauses.push({ $or: [{ name: pattern }, { description: pattern }] });
   }
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    const range: Record<string, unknown>[] = [];
+    if (minPrice !== undefined) range.push({ $gte: [EFFECTIVE_PRICE, minPrice] });
+    if (maxPrice !== undefined) range.push({ $lte: [EFFECTIVE_PRICE, maxPrice] });
+    clauses.push({ $expr: range.length === 1 ? range[0] : { $and: range } });
+  }
 
-  const filter = { $and: clauses };
+  const match: QueryFilter<IProduct> = { $and: clauses };
+  const sortStage: Record<string, 1 | -1> =
+    sort === 'price-asc'
+      ? { effectivePrice: 1 }
+      : sort === 'price-desc'
+        ? { effectivePrice: -1 }
+        : { createdAt: -1 };
 
-  const [products, total] = await Promise.all([
-    Product.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean<ProductLike[]>(),
-    Product.countDocuments(filter),
+  const [result] = await Product.aggregate<{
+    items: ProductLike[];
+    total: Array<{ count: number }>;
+  }>([
+    { $match: match },
+    { $addFields: { effectivePrice: EFFECTIVE_PRICE } },
+    { $sort: sortStage },
+    {
+      $facet: {
+        items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+        total: [{ $count: 'count' }],
+      },
+    },
   ]);
 
+  const products = result?.items ?? [];
+  const total = result?.total[0]?.count ?? 0;
   const sellers = await userContactMap(products.map((product) => product.sellerId));
 
   return {
     products: products.map((product) =>
       toPublicProduct(product, sellers.get(product.sellerId.toString())?.name)
     ),
-    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
   };
 }
 

@@ -3,6 +3,18 @@ import type { QueryFilter, HydratedDocument, Types } from 'mongoose';
 export const PRODUCT_STATUSES = ['pending', 'approved', 'rejected', 'archived'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
+/** Digital file formats a listing can deliver. */
+export const PRODUCT_FILE_TYPES = [
+  'PDF',
+  'ZIP',
+  'MP4',
+  'MP3',
+  'PNG',
+  'JPG',
+  'Other',
+] as const;
+export type ProductFileType = (typeof PRODUCT_FILE_TYPES)[number];
+
 /** Values stored before moderation existed. Never written again. */
 export const LEGACY_PRODUCT_STATUSES = ['draft', 'published'] as const;
 export type LegacyProductStatus = (typeof LEGACY_PRODUCT_STATUSES)[number];
@@ -20,6 +32,10 @@ export interface IProduct {
   images: string[];
   brand?: string;
   sku?: string;
+  fileType?: ProductFileType;
+  /** Aggregates maintained by the (future) reviews module. */
+  ratingAverage?: number;
+  ratingCount?: number;
   /** Missing on very old records - treated as approved (they were public). */
   status?: StoredProductStatus;
   rejectionReason?: string;
@@ -46,6 +62,9 @@ export type ProductLike = {
   images?: string[];
   brand?: string;
   sku?: string;
+  fileType?: string;
+  ratingAverage?: number;
+  ratingCount?: number;
   status?: string;
   rejectionReason?: string;
   reviewedAt?: Date;

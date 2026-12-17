@@ -15,6 +15,7 @@ export type SellerProductDto = {
   images: string[];
   brand: string | null;
   sku: string | null;
+  fileType: string | null;
   status: ProductStatus;
   rejectionReason: string | null;
   reviewedAt: string | null;
@@ -34,6 +35,7 @@ export type AdminProductDto = {
   images: string[];
   brand: string | null;
   sku: string | null;
+  fileType: string | null;
   status: ProductStatus;
   rejectionReason: string | null;
   reviewedAt: string | null;
@@ -56,6 +58,9 @@ export type PublicProductDto = {
   stock: number;
   images: string[];
   brand: string | null;
+  fileType: string | null;
+  ratingAverage: number;
+  ratingCount: number;
   sellerName: string;
   createdAt: string | null;
 };
@@ -79,6 +84,7 @@ export function toSellerProduct(product: ProductLike): SellerProductDto {
     images: product.images ?? [],
     brand: product.brand ?? null,
     sku: product.sku ?? null,
+    fileType: product.fileType ?? null,
     status: normalizeProductStatus(product.status),
     rejectionReason: product.rejectionReason ?? null,
     reviewedAt: iso(product.reviewedAt),
@@ -104,6 +110,7 @@ export function toAdminProduct(
     images: product.images ?? [],
     brand: product.brand ?? null,
     sku: product.sku ?? null,
+    fileType: product.fileType ?? null,
     status: normalizeProductStatus(product.status),
     rejectionReason: product.rejectionReason ?? null,
     reviewedAt: iso(product.reviewedAt),
@@ -129,6 +136,9 @@ export function toPublicProduct(product: ProductLike, sellerName?: string): Publ
     stock: product.stock,
     images: product.images ?? [],
     brand: product.brand ?? null,
+    fileType: product.fileType ?? null,
+    ratingAverage: product.ratingAverage ?? 0,
+    ratingCount: product.ratingCount ?? 0,
     sellerName: sellerName ?? 'PIXELMART seller',
     createdAt: iso(product.createdAt),
   };

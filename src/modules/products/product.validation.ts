@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { PRODUCT_STATUSES } from './product.interface.js';
+import { PRODUCT_FILE_TYPES, PRODUCT_STATUSES } from './product.interface.js';
 
 // Status is deliberately absent: a seller can never set it. The service
 // decides it (pending on create/resubmit, approved/rejected/archived by admins).
@@ -18,6 +18,7 @@ const productFields = {
   images: z.array(z.url('Each image must be a valid URL')).min(1, 'Add at least one image').max(6),
   brand: z.string().trim().max(60).optional(),
   sku: z.string().trim().max(60).optional(),
+  fileType: z.enum(PRODUCT_FILE_TYPES).optional(),
 };
 
 export const createProductSchema = z
@@ -37,12 +38,25 @@ export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(8),
 });
 
-export const publicListQuerySchema = z.object({
-  search: z.string().trim().max(100).optional(),
-  category: z.string().trim().max(60).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(12),
-});
+export const publicListQuerySchema = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    category: z.string().trim().max(60).optional(),
+    minPrice: z.coerce.number().min(0).optional(),
+    maxPrice: z.coerce.number().min(0).optional(),
+    rating: z.coerce.number().min(0).max(5).optional(),
+    fileType: z.enum(PRODUCT_FILE_TYPES).optional(),
+    sort: z.enum(['newest', 'price-asc', 'price-desc']).default('newest'),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(12),
+  })
+  .refine(
+    (data) =>
+      data.minPrice === undefined ||
+      data.maxPrice === undefined ||
+      data.minPrice <= data.maxPrice,
+    { message: 'Maximum price must be greater than the minimum price', path: ['maxPrice'] }
+  );
 
 export const rejectProductSchema = z.object({
   reason: z

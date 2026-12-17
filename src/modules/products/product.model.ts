@@ -2,6 +2,7 @@ import { Schema, model } from 'mongoose';
 
 import {
   LEGACY_PRODUCT_STATUSES,
+  PRODUCT_FILE_TYPES,
   PRODUCT_STATUSES,
   type IProduct,
 } from './product.interface.js';
@@ -23,6 +24,10 @@ const productSchema = new Schema<IProduct>(
     images: { type: [String], default: [] },
     brand: { type: String, trim: true },
     sku: { type: String, trim: true },
+    fileType: { type: String, enum: PRODUCT_FILE_TYPES },
+    // Aggregates for the explore filters; filled by the reviews module later.
+    ratingAverage: { type: Number, default: 0, min: 0, max: 5 },
+    ratingCount: { type: Number, default: 0, min: 0 },
 
     // Moderation. Legacy values stay allowed so old records can still be
     // saved until the migration script has run.
