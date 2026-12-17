@@ -14,6 +14,7 @@ import adminSellerApplicationRoutes from './modules/seller-applications/admin-se
 import sellerApplicationRoutes from './modules/seller-applications/seller-application.route.js';
 import publicSellerRoutes from './modules/users/public-seller.route.js';
 import adminUserRoutes from './modules/users/user.route.js';
+import wishlistRoutes from './modules/wishlist/wishlist.route.js';
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.get('/', (_req, res) => {
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/profile', profileRoutes);
 app.use('/api/v1/cart', cartRoutes);
+app.use('/api/v1/wishlist', wishlistRoutes);
 app.use('/api/v1/checkout', checkoutRoutes);
 app.use('/api/v1/reviews', reviewRoutes);
 app.use('/api/v1/public/products', publicProductRoutes);
