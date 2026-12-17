@@ -25,6 +25,8 @@ const productSchema = new Schema<IProduct>(
     brand: { type: String, trim: true },
     sku: { type: String, trim: true },
     fileType: { type: String, enum: PRODUCT_FILE_TYPES },
+    fileSizeBytes: { type: Number, min: 0 },
+    tags: { type: [String], default: [] },
     // Aggregates for the explore filters; filled by the reviews module later.
     ratingAverage: { type: Number, default: 0, min: 0, max: 5 },
     ratingCount: { type: Number, default: 0, min: 0 },

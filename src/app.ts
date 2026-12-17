@@ -7,6 +7,7 @@ import productRoutes from './modules/products/product.route.js';
 import publicProductRoutes from './modules/products/public-product.route.js';
 import adminSellerApplicationRoutes from './modules/seller-applications/admin-seller-application.route.js';
 import sellerApplicationRoutes from './modules/seller-applications/seller-application.route.js';
+import publicSellerRoutes from './modules/users/public-seller.route.js';
 import adminUserRoutes from './modules/users/user.route.js';
 
 const app = express();
@@ -30,6 +31,7 @@ app.use('/api/v1/public/products', publicProductRoutes);
 app.use('/api/v1/admin/products', adminProductRoutes);
 app.use('/api/v1/seller-applications', sellerApplicationRoutes);
 app.use('/api/v1/admin/users', adminUserRoutes);
+app.use('/api/v1/public/sellers', publicSellerRoutes);
 app.use('/api/v1/admin/sellers', adminSellerApplicationRoutes);
 
 app.use(notFound);

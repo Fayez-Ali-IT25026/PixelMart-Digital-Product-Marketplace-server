@@ -32,6 +32,7 @@ export async function listPublicProducts(query: PublicListQueryInput) {
     maxPrice,
     rating,
     fileType,
+    sellerId,
     sort,
     page,
     limit,
@@ -41,6 +42,7 @@ export async function listPublicProducts(query: PublicListQueryInput) {
 
   if (category) clauses.push({ category });
   if (fileType) clauses.push({ fileType });
+  if (sellerId) clauses.push({ sellerId: new Types.ObjectId(sellerId) });
   if (rating !== undefined && rating > 0) {
     clauses.push({ ratingAverage: { $gte: rating } });
   }

@@ -16,6 +16,8 @@ export type SellerProductDto = {
   brand: string | null;
   sku: string | null;
   fileType: string | null;
+  fileSizeBytes: number | null;
+  tags: string[];
   status: ProductStatus;
   rejectionReason: string | null;
   reviewedAt: string | null;
@@ -59,10 +61,14 @@ export type PublicProductDto = {
   images: string[];
   brand: string | null;
   fileType: string | null;
+  fileSizeBytes: number | null;
+  tags: string[];
   ratingAverage: number;
   ratingCount: number;
+  sellerId: string;
   sellerName: string;
   createdAt: string | null;
+  updatedAt: string | null;
 };
 
 export type SellerInfo = { name: string; email: string } | null | undefined;
@@ -85,6 +91,8 @@ export function toSellerProduct(product: ProductLike): SellerProductDto {
     brand: product.brand ?? null,
     sku: product.sku ?? null,
     fileType: product.fileType ?? null,
+    fileSizeBytes: product.fileSizeBytes ?? null,
+    tags: product.tags ?? [],
     status: normalizeProductStatus(product.status),
     rejectionReason: product.rejectionReason ?? null,
     reviewedAt: iso(product.reviewedAt),
@@ -137,9 +145,13 @@ export function toPublicProduct(product: ProductLike, sellerName?: string): Publ
     images: product.images ?? [],
     brand: product.brand ?? null,
     fileType: product.fileType ?? null,
+    fileSizeBytes: product.fileSizeBytes ?? null,
+    tags: product.tags ?? [],
     ratingAverage: product.ratingAverage ?? 0,
     ratingCount: product.ratingCount ?? 0,
+    sellerId: product.sellerId.toString(),
     sellerName: sellerName ?? 'PIXELMART seller',
     createdAt: iso(product.createdAt),
+    updatedAt: iso(product.updatedAt),
   };
 }

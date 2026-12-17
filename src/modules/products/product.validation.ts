@@ -19,6 +19,8 @@ const productFields = {
   brand: z.string().trim().max(60).optional(),
   sku: z.string().trim().max(60).optional(),
   fileType: z.enum(PRODUCT_FILE_TYPES).optional(),
+  fileSizeBytes: z.number().int().min(0).optional(),
+  tags: z.array(z.string().trim().min(1).max(24)).max(8).optional(),
 };
 
 export const createProductSchema = z
@@ -46,6 +48,11 @@ export const publicListQuerySchema = z
     maxPrice: z.coerce.number().min(0).optional(),
     rating: z.coerce.number().min(0).max(5).optional(),
     fileType: z.enum(PRODUCT_FILE_TYPES).optional(),
+    sellerId: z
+      .string()
+      .trim()
+      .regex(/^[a-f\d]{24}$/i, 'Invalid seller id')
+      .optional(),
     sort: z.enum(['newest', 'price-asc', 'price-desc']).default('newest'),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(12),
