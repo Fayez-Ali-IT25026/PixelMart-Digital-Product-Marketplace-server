@@ -10,6 +10,9 @@ const userSchema = new Schema<IUser>(
     email: { type: String, required: true, lowercase: true, trim: true },
     emailVerified: { type: Boolean, default: false },
     image: { type: String, default: null },
+    // Profile fields editable through the allowlisted profile API only.
+    phone: { type: String, trim: true },
+    bio: { type: String, trim: true },
     role: { type: String, enum: USER_ROLES, default: 'buyer' },
     status: { type: String, enum: USER_STATUSES, default: 'active' },
   },

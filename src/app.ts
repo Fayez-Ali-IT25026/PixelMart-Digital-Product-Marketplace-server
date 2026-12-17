@@ -7,6 +7,7 @@ import checkoutRoutes from './modules/checkout/checkout.route.js';
 import adminProductRoutes from './modules/products/admin-product.route.js';
 import productRoutes from './modules/products/product.route.js';
 import publicProductRoutes from './modules/products/public-product.route.js';
+import profileRoutes from './modules/profile/profile.route.js';
 import publicReviewRoutes from './modules/reviews/public-review.route.js';
 import reviewRoutes from './modules/reviews/review.route.js';
 import adminSellerApplicationRoutes from './modules/seller-applications/admin-seller-application.route.js';
@@ -31,6 +32,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/profile', profileRoutes);
 app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/checkout', checkoutRoutes);
 app.use('/api/v1/reviews', reviewRoutes);

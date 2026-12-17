@@ -1,0 +1,60 @@
+import { AppError } from '../../utils/app-error.js';
+import type { UserRole } from '../users/user.interface.js';
+import { User } from '../users/user.model.js';
+import type { UpdateProfileInput } from './profile.validation.js';
+
+export type ProfileDto = {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  phone: string | null;
+  bio: string | null;
+  role: UserRole;
+};
+
+type ProfileRecord = {
+  _id: unknown;
+  name: string;
+  email: string;
+  image?: string | null;
+  phone?: string;
+  bio?: string;
+  role?: UserRole;
+};
+
+function serialize(user: ProfileRecord): ProfileDto {
+  return {
+    id: String(user._id),
+    name: user.name,
+    email: user.email,
+    image: user.image ?? null,
+    phone: user.phone ?? null,
+    bio: user.bio ?? null,
+    role: user.role ?? 'buyer',
+  };
+}
+
+/** The signed-in user's own profile - never another user's. */
+export async function getProfile(userId: string) {
+  const user = await User.findById(userId)
+    .select('name email image phone bio role')
+    .lean<ProfileRecord | null>();
+
+  if (!user) throw new AppError(404, 'Account not found');
+  return serialize(user);
+}
+
+export async function updateProfile(userId: string, input: UpdateProfileInput) {
+  const user = await User.findById(userId);
+  if (!user) throw new AppError(404, 'Account not found');
+
+  // Allowlisted fields only; the strict schema rejected everything else.
+  if (input.name !== undefined) user.name = input.name;
+  if (input.image !== undefined) user.image = input.image || null;
+  if (input.phone !== undefined) user.phone = input.phone || undefined;
+  if (input.bio !== undefined) user.bio = input.bio || undefined;
+
+  await user.save();
+  return serialize(user);
+}

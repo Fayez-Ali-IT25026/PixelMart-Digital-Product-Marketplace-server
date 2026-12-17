@@ -16,6 +16,8 @@ export interface IUser {
   email: string;
   emailVerified?: boolean;
   image?: string | null;
+  phone?: string;
+  bio?: string;
   role?: UserRole;
   /** "blocked" loses access; a missing value is treated as active. */
   status?: UserStatus;
