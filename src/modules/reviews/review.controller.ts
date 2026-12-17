@@ -4,7 +4,11 @@ import { Types } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as reviewService from './review.service.js';
-import { createReviewSchema, updateReviewSchema } from './review.validation.js';
+import {
+  createReviewSchema,
+  listReviewsQuerySchema,
+  updateReviewSchema,
+} from './review.validation.js';
 
 function userIdOf(req: Request): string {
   const userId = req.auth?.userId;
@@ -20,6 +24,26 @@ function paramOf(req: Request, name: string) {
   if (!value) throw new AppError(400, `Invalid ${name}`);
   return value;
 }
+
+/** GET /api/v1/reviews/mine */
+export const getMyReviews: RequestHandler = async (req, res) => {
+  const parsed = listReviewsQuerySchema.safeParse(req.query);
+  if (!parsed.success) throw new AppError(400, 'Invalid query parameters');
+
+  const { reviews, summary, meta } = await reviewService.listMyReviews(
+    userIdOf(req),
+    parsed.data.page,
+    parsed.data.limit
+  );
+
+  res.status(200).json({ success: true, data: reviews, summary, meta });
+};
+
+/** GET /api/v1/reviews/eligible-products */
+export const getReviewableProducts: RequestHandler = async (req, res) => {
+  const products = await reviewService.listReviewableProducts(userIdOf(req));
+  res.status(200).json({ success: true, data: products });
+};
 
 /** GET /api/v1/reviews/eligibility/:productId */
 export const getEligibility: RequestHandler = async (req, res) => {

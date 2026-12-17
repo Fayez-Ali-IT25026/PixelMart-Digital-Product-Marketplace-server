@@ -31,3 +31,23 @@ export type ReviewEligibilityDto = {
   reason: string | null;
   myReview: ReviewDto | null;
 };
+
+/** A review in the buyer's "My Reviews" list, with its product summary. */
+export type MyReviewDto = ReviewDto & {
+  product: {
+    id: string;
+    name: string;
+    category: string;
+    image: string | null;
+  } | null;
+};
+
+/** A purchased product the buyer hasn't reviewed yet. */
+export type ReviewableProductDto = {
+  id: string;
+  name: string;
+  category: string;
+  image: string | null;
+  price: number;
+  purchasedAt: string | null;
+};

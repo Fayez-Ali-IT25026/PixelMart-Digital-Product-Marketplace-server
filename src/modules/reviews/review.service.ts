@@ -2,10 +2,16 @@ import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
 import { Order } from '../orders/order.model.js';
-import { normalizeProductStatus } from '../products/product.interface.js';
+import { normalizeProductStatus, statusClause } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
 import { User } from '../users/user.model.js';
-import type { IReview, ReviewDto, ReviewEligibilityDto } from './review.interface.js';
+import type {
+  IReview,
+  MyReviewDto,
+  ReviewDto,
+  ReviewEligibilityDto,
+  ReviewableProductDto,
+} from './review.interface.js';
 import { Review } from './review.model.js';
 import type { CreateReviewInput, UpdateReviewInput } from './review.validation.js';
 
@@ -159,6 +165,139 @@ export async function getEligibility(
     reason,
     myReview,
   };
+}
+
+/** GET /reviews/mine - the signed-in buyer's own reviews only. */
+export async function listMyReviews(userId: string, page: number, limit: number) {
+  const userObjectId = new Types.ObjectId(userId);
+
+  const [reviews, total, reviewer, stats] = await Promise.all([
+    Review.find({ userId: userObjectId })
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean<ReviewRecord[]>(),
+    Review.countDocuments({ userId: userObjectId }),
+    User.findById(userObjectId).select('name').lean<{ name: string } | null>(),
+    Review.aggregate<{ _id: null; average: number }>([
+      { $match: { userId: userObjectId } },
+      { $group: { _id: null, average: { $avg: '$rating' } } },
+    ]),
+  ]);
+
+  const products = await Product.find({
+    _id: { $in: reviews.map((review) => review.productId) },
+  })
+    .select('name category images')
+    .lean<
+      Array<{
+        _id: Types.ObjectId;
+        name: string;
+        category: string;
+        images?: string[];
+      }>
+    >();
+
+  const productMap = new Map(
+    products.map((product) => [product._id.toString(), product])
+  );
+
+  const data: MyReviewDto[] = reviews.map((review) => {
+    const product = productMap.get(review.productId.toString());
+    return {
+      ...serializeReview(review, reviewer?.name),
+      product: product
+        ? {
+            id: product._id.toString(),
+            name: product.name,
+            category: product.category,
+            image: product.images?.[0] ?? null,
+          }
+        : null,
+    };
+  });
+
+  return {
+    reviews: data,
+    summary: {
+      total,
+      averageRating: Math.round((stats[0]?.average ?? 0) * 10) / 10,
+    },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+}
+
+/** GET /reviews/eligible-products - paid purchases without a review yet. */
+export async function listReviewableProducts(userId: string) {
+  const userObjectId = new Types.ObjectId(userId);
+
+  const orders = await Order.find({ userId: userObjectId, status: 'paid' })
+    .select('items paidAt createdAt')
+    .lean<
+      Array<{
+        items: Array<{ productId: Types.ObjectId }>;
+        paidAt?: Date;
+        createdAt?: Date;
+      }>
+    >();
+
+  // Latest purchase date per product.
+  const purchased = new Map<string, Date | undefined>();
+  for (const order of orders) {
+    for (const item of order.items) {
+      const key = item.productId.toString();
+      const when = order.paidAt ?? order.createdAt;
+      const existing = purchased.get(key);
+      if (!purchased.has(key) || (when && existing && when > existing)) {
+        purchased.set(key, when);
+      }
+    }
+  }
+  if (purchased.size === 0) return [];
+
+  const ids = [...purchased.keys()].map((id) => new Types.ObjectId(id));
+  const reviewed = await Review.find({
+    userId: userObjectId,
+    productId: { $in: ids },
+  })
+    .select('productId')
+    .lean<Array<{ productId: Types.ObjectId }>>();
+  const reviewedIds = new Set(reviewed.map((review) => review.productId.toString()));
+
+  const remaining = ids.filter((id) => !reviewedIds.has(id.toString()));
+  if (remaining.length === 0) return [];
+
+  const products = await Product.find({
+    _id: { $in: remaining },
+    ...statusClause('approved'),
+  })
+    .select('name category images price')
+    .sort({ name: 1 })
+    .lean<
+      Array<{
+        _id: Types.ObjectId;
+        name: string;
+        category: string;
+        images?: string[];
+        price: number;
+      }>
+    >();
+
+  const data: ReviewableProductDto[] = products.map((product) => ({
+    id: product._id.toString(),
+    name: product.name,
+    category: product.category,
+    image: product.images?.[0] ?? null,
+    price: product.price,
+    purchasedAt: purchased.get(product._id.toString())?.toISOString() ?? null,
+  }));
+
+  return data;
 }
 
 export async function createReview(userId: string, input: CreateReviewInput) {
