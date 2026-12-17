@@ -4,6 +4,8 @@ import { corsMiddleware } from './config/cors.js';
 import { errorHandler, notFound } from './middleware/error-handler.js';
 import cartRoutes from './modules/cart/cart.route.js';
 import checkoutRoutes from './modules/checkout/checkout.route.js';
+import { handleStripeWebhook } from './modules/orders/order.controller.js';
+import orderRoutes from './modules/orders/order.route.js';
 import adminProductRoutes from './modules/products/admin-product.route.js';
 import productRoutes from './modules/products/product.route.js';
 import publicProductRoutes from './modules/products/public-product.route.js';
@@ -20,6 +22,14 @@ const app = express();
 
 app.disable('x-powered-by');
 
+// Stripe signs the exact raw request body, so this route must be registered
+// before express.json() parses it. It uses signature auth, not JWT.
+app.post(
+  '/api/v1/orders/webhook',
+  express.raw({ type: 'application/json' }),
+  handleStripeWebhook
+);
+
 // The only CORS middleware in the app - origin policy lives in config/cors.ts.
 app.use(corsMiddleware);
 app.use(express.json());
@@ -35,6 +45,7 @@ app.get('/', (_req, res) => {
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/profile', profileRoutes);
 app.use('/api/v1/cart', cartRoutes);
+app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/wishlist', wishlistRoutes);
 app.use('/api/v1/checkout', checkoutRoutes);
 app.use('/api/v1/reviews', reviewRoutes);

@@ -10,6 +10,8 @@ interface EnvConfig {
   AUTH_URL: string;
   /** Browser origins allowed to call this API (CORS allowlist). */
   CLIENT_ORIGINS: string[];
+  /** Stripe signing secret for webhook verification (empty when not set). */
+  STRIPE_WEBHOOK_SECRET: string;
 }
 
 function required(name: string): string {
@@ -36,6 +38,7 @@ const env: EnvConfig = {
   DB_URI: required('DB_URI'),
   AUTH_URL: process.env.AUTH_URL || 'http://localhost:3000',
   CLIENT_ORIGINS: parseOrigins(process.env.CLIENT_ORIGINS),
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || '',
 };
 
 export default env;

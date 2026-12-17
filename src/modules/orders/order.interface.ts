@@ -22,6 +22,11 @@ export interface IOrder {
   discount: number;
   total: number;
   status: OrderStatus;
+  /** ISO 4217 code. PIXELMART displays prices in Bangladeshi Taka (Tk). */
+  currency: string;
+  /** Stripe Checkout session that produced this order (unique when set). */
+  stripeCheckoutSessionId?: string;
+  stripePaymentIntentId?: string;
   paidAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
