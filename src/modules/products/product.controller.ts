@@ -20,8 +20,8 @@ function sellerIdOf(req: Request): Types.ObjectId {
 }
 
 /** Validates the :id param. */
-function productIdOf(req: Request): Types.ObjectId {
-  const raw = req.params.id;
+export function productIdOf(req: Request): Types.ObjectId {
+  const raw = req.params.id ?? req.params.productId;
   const id = Array.isArray(raw) ? raw[0] : raw;
   if (!id || !Types.ObjectId.isValid(id)) {
     throw new AppError(400, 'Invalid product id');
@@ -40,7 +40,7 @@ export const createProduct: RequestHandler = async (req, res) => {
 
   res.status(201).json({
     success: true,
-    message: 'Product created successfully',
+    message: 'Product submitted for review',
     data: product,
   });
 };
@@ -84,18 +84,18 @@ export const updateProduct: RequestHandler = async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: 'Product updated successfully',
+    message: 'Product updated and sent for review',
     data: product,
   });
 };
 
 /** DELETE /api/v1/products/:id - deletes a product owned by the seller. */
 export const deleteProduct: RequestHandler = async (req, res) => {
-  const product = await productService.deleteProduct(sellerIdOf(req), productIdOf(req));
+  const result = await productService.deleteProduct(sellerIdOf(req), productIdOf(req));
 
   res.status(200).json({
     success: true,
     message: 'Product deleted successfully',
-    data: { id: product._id },
+    data: result,
   });
 };

@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import { PRODUCT_STATUSES } from './product.interface.js';
+
+// Status is deliberately absent: a seller can never set it. The service
+// decides it (pending on create/resubmit, approved/rejected/archived by admins).
 const productFields = {
   name: z.string().trim().min(3, 'Name must be at least 3 characters').max(120),
   description: z
@@ -14,11 +18,10 @@ const productFields = {
   images: z.array(z.url('Each image must be a valid URL')).min(1, 'Add at least one image').max(6),
   brand: z.string().trim().max(60).optional(),
   sku: z.string().trim().max(60).optional(),
-  status: z.enum(['draft', 'published']),
 };
 
 export const createProductSchema = z
-  .object({ ...productFields, status: productFields.status.default('draft') })
+  .object(productFields)
   .refine(
     (data) => data.discountPrice === undefined || data.discountPrice < data.price,
     { message: 'Discount price must be lower than the price', path: ['discountPrice'] }
@@ -29,11 +32,27 @@ export const updateProductSchema = z.object(productFields).partial();
 export const listQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   category: z.string().trim().max(60).optional(),
-  status: z.enum(['draft', 'published']).optional(),
+  status: z.enum(PRODUCT_STATUSES).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(8),
+});
+
+export const publicListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  category: z.string().trim().max(60).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
+
+export const rejectProductSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Rejection reason is required')
+    .max(500, 'Rejection reason is too long'),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type ListQueryInput = z.infer<typeof listQuerySchema>;
+export type PublicListQueryInput = z.infer<typeof publicListQuerySchema>;

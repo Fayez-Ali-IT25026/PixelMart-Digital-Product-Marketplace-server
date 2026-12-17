@@ -1,8 +1,12 @@
-import type { HydratedDocument, Types } from 'mongoose';
+import type { QueryFilter, HydratedDocument, Types } from 'mongoose';
 
-export const PRODUCT_STATUSES = ['draft', 'published'] as const;
-
+export const PRODUCT_STATUSES = ['pending', 'approved', 'rejected', 'archived'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
+
+/** Values stored before moderation existed. Never written again. */
+export const LEGACY_PRODUCT_STATUSES = ['draft', 'published'] as const;
+export type LegacyProductStatus = (typeof LEGACY_PRODUCT_STATUSES)[number];
+export type StoredProductStatus = ProductStatus | LegacyProductStatus;
 
 export interface IProduct {
   /** Set from the verified JWT - never from the request body. */
@@ -16,9 +20,84 @@ export interface IProduct {
   images: string[];
   brand?: string;
   sku?: string;
-  status: ProductStatus;
+  /** Missing on very old records - treated as approved (they were public). */
+  status?: StoredProductStatus;
+  rejectionReason?: string;
+  reviewedAt?: Date;
+  reviewedBy?: Types.ObjectId;
+  archivedAt?: Date;
+  archivedBy?: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
 export type ProductDocument = HydratedDocument<IProduct>;
+
+/** Structural view shared by Mongoose documents and lean query results. */
+export type ProductLike = {
+  _id: Types.ObjectId;
+  sellerId: Types.ObjectId;
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  discountPrice?: number;
+  stock: number;
+  images?: string[];
+  brand?: string;
+  sku?: string;
+  status?: string;
+  rejectionReason?: string;
+  reviewedAt?: Date;
+  reviewedBy?: Types.ObjectId;
+  archivedAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+};
+
+/**
+ * Maps any stored value to a moderation status.
+ * Old records predate moderation: "published" (or no status) was public, so
+ * they stay visible as approved; "draft" was private, so it becomes pending.
+ */
+export function normalizeProductStatus(status?: string | null): ProductStatus {
+  switch (status) {
+    case 'pending':
+    case 'draft':
+      return 'pending';
+    case 'rejected':
+      return 'rejected';
+    case 'archived':
+      return 'archived';
+    case 'approved':
+    case 'published':
+      return 'approved';
+    case undefined:
+    case null:
+      return 'approved';
+    default:
+      return 'pending';
+  }
+}
+
+/** Mongo clause matching every stored value that means the given status. */
+export function statusClause(status: ProductStatus): QueryFilter<IProduct> {
+  switch (status) {
+    case 'approved':
+      return {
+        $or: [
+          { status: 'approved' },
+          { status: 'published' },
+          { status: { $exists: false } },
+          { status: null },
+        ],
+      };
+    case 'pending':
+      return { $or: [{ status: 'pending' }, { status: 'draft' }] };
+    default:
+      return { status };
+  }
+}
+
+/** Only approved products may be shown publicly. */
+export const PUBLIC_PRODUCT_CLAUSE = statusClause('approved');

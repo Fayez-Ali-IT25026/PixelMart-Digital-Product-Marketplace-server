@@ -2,7 +2,9 @@ import express from 'express';
 
 import { corsMiddleware } from './config/cors.js';
 import { errorHandler, notFound } from './middleware/error-handler.js';
+import adminProductRoutes from './modules/products/admin-product.route.js';
 import productRoutes from './modules/products/product.route.js';
+import publicProductRoutes from './modules/products/public-product.route.js';
 import adminSellerApplicationRoutes from './modules/seller-applications/admin-seller-application.route.js';
 import sellerApplicationRoutes from './modules/seller-applications/seller-application.route.js';
 import adminUserRoutes from './modules/users/user.route.js';
@@ -24,6 +26,8 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/public/products', publicProductRoutes);
+app.use('/api/v1/admin/products', adminProductRoutes);
 app.use('/api/v1/seller-applications', sellerApplicationRoutes);
 app.use('/api/v1/admin/users', adminUserRoutes);
 app.use('/api/v1/admin/sellers', adminSellerApplicationRoutes);

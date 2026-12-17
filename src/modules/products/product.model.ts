@@ -1,6 +1,10 @@
 import { Schema, model } from 'mongoose';
 
-import { PRODUCT_STATUSES, type IProduct } from './product.interface.js';
+import {
+  LEGACY_PRODUCT_STATUSES,
+  PRODUCT_STATUSES,
+  type IProduct,
+} from './product.interface.js';
 
 const productSchema = new Schema<IProduct>(
   {
@@ -19,13 +23,25 @@ const productSchema = new Schema<IProduct>(
     images: { type: [String], default: [] },
     brand: { type: String, trim: true },
     sku: { type: String, trim: true },
+
+    // Moderation. Legacy values stay allowed so old records can still be
+    // saved until the migration script has run.
     status: {
       type: String,
-      enum: PRODUCT_STATUSES,
-      default: 'draft',
+      enum: [...PRODUCT_STATUSES, ...LEGACY_PRODUCT_STATUSES],
+      default: 'pending',
+      index: true,
     },
+    rejectionReason: { type: String, trim: true },
+    reviewedAt: { type: Date },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    archivedAt: { type: Date },
+    archivedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );
+
+productSchema.index({ status: 1, createdAt: -1 });
+productSchema.index({ category: 1, status: 1, createdAt: -1 });
 
 export const Product = model<IProduct>('Product', productSchema);
