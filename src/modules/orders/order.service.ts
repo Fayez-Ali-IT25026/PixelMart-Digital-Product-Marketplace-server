@@ -183,6 +183,14 @@ export async function createCheckoutSession(
   } catch (error) {
     if (error instanceof AppError) throw error;
 
+    // Stripe cannot charge amounts below ~50 US cents (after conversion).
+    if ((error as { code?: string }).code === 'amount_too_small') {
+      throw new AppError(
+        400,
+        'This order total is too small to pay with Stripe. Add more items to your order.'
+      );
+    }
+
     console.error('Failed to create Stripe Checkout Session:', error);
     throw new AppError(502, 'Could not start checkout. Please try again.');
   }
