@@ -1,0 +1,19 @@
+import { Schema, model } from 'mongoose';
+
+import { USER_ROLES, USER_STATUSES, type IUser } from './user.interface.js';
+
+// Maps to the collection Better Auth already manages in the web app.
+// Never create a second user collection.
+const userSchema = new Schema<IUser>(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    emailVerified: { type: Boolean, default: false },
+    image: { type: String, default: null },
+    role: { type: String, enum: USER_ROLES, default: 'buyer' },
+    status: { type: String, enum: USER_STATUSES, default: 'active' },
+  },
+  { collection: 'user', timestamps: true }
+);
+
+export const User = model<IUser>('User', userSchema);

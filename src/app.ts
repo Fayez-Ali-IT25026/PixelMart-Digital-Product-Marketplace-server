@@ -4,6 +4,7 @@ import express from 'express';
 import env from './config/env.js';
 import { errorHandler, notFound } from './middleware/error-handler.js';
 import productRoutes from './modules/products/product.route.js';
+import adminUserRoutes from './modules/users/user.route.js';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/admin/users', adminUserRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

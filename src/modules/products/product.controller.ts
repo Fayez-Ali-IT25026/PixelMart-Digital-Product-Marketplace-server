@@ -2,12 +2,12 @@ import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
+import { validationErrors } from '../../utils/validation.js';
 import * as productService from './product.service.js';
 import {
   createProductSchema,
   listQuerySchema,
   updateProductSchema,
-  validationErrors,
 } from './product.validation.js';
 
 /** Reads the seller id placed on the request by verifyToken. */

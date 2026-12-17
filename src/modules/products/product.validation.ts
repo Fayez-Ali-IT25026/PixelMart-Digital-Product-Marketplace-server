@@ -37,11 +37,3 @@ export const listQuerySchema = z.object({
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type ListQueryInput = z.infer<typeof listQuerySchema>;
-
-/** Flattens a Zod error into the `{ field, message }` shape the API returns. */
-export function validationErrors(error: z.ZodError) {
-  return error.issues.map((issue) => ({
-    field: issue.path.join('.'),
-    message: issue.message,
-  }));
-}

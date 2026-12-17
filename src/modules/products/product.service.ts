@@ -1,16 +1,13 @@
 import type { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
+import { escapeRegex } from '../../utils/query.js';
 import { Product } from './product.model.js';
 import type {
   CreateProductInput,
   ListQueryInput,
   UpdateProductInput,
 } from './product.validation.js';
-
-function escapeRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 export async function createProduct(sellerId: Types.ObjectId, input: CreateProductInput) {
   return Product.create({
