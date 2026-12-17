@@ -1,25 +1,29 @@
-import express from 'express';
 import cors from 'cors';
-import router from './routes/index.js';
+import express from 'express';
 
-
+import env from './config/env.js';
+import { errorHandler, notFound } from './middleware/error-handler.js';
+import productRoutes from './modules/products/product.route.js';
 
 const app = express();
-app.use(cors());
+
+app.disable('x-powered-by');
+
+// Only the PixelMart web client may call this API from a browser.
+app.use(cors({ origin: env.AUTH_URL }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-
-app.use("/api/v1",router);
-
-
-app.get('/', (req, res) => {
+app.get('/', (_req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Express TypeScript API is running',
+    message: 'PixelMart API is running',
   });
 });
 
+app.use('/api/v1/products', productRoutes);
 
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;

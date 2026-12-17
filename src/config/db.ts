@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+
 import env from './env.js';
-// import { env } from './env.js';
+
+/** Connects Mongoose to the PixelMart database. Throws when the URI is unreachable. */
 const connectDB = async (): Promise<void> => {
   try {
     await mongoose.connect(env.DB_URI, {
@@ -12,4 +14,5 @@ const connectDB = async (): Promise<void> => {
     throw error;
   }
 };
+
 export default connectDB;

@@ -6,15 +6,24 @@ interface EnvConfig {
   PORT: number;
   NODE_ENV: 'development' | 'production' | 'test';
   DB_URI: string;
-  /** Base URL of the Better Auth app (web) - used to fetch its JWKS. */
+  /** Origin of the Better Auth app (web) - used for JWKS and CORS. */
   AUTH_URL: string;
 }
 
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+}
+
 const env: EnvConfig = {
-  PORT: Number(process.env.PORT) || 5000,
+  // The web client defaults to http://localhost:8000/api/v1.
+  PORT: Number(process.env.PORT) || 8000,
   NODE_ENV:
     (process.env.NODE_ENV as EnvConfig['NODE_ENV']) || 'development',
-  DB_URI: process.env.DB_URI || '',
+  DB_URI: required('DB_URI'),
   AUTH_URL: process.env.AUTH_URL || 'http://localhost:3000',
 };
 

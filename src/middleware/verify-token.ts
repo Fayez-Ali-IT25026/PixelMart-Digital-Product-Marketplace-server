@@ -11,17 +11,9 @@ export type AuthUser = {
   role: 'buyer' | 'seller' | 'admin';
 };
 
-declare global {
-  namespace Express {
-    interface Request {
-      auth?: AuthUser;
-    }
-  }
-}
-
 /**
  * Verifies the Bearer JWT issued by Better Auth (web) using its JWKS.
- * The seller identity always comes from this verified token,
+ * The user identity always comes from this verified token,
  * never from the request body.
  */
 export const verifyToken: RequestHandler = async (req, res, next) => {
@@ -54,13 +46,4 @@ export const verifyToken: RequestHandler = async (req, res, next) => {
   } catch {
     res.status(401).json({ success: false, message: 'Invalid or expired token' });
   }
-};
-
-/** Allows only authenticated users with the seller role. */
-export const requireSeller: RequestHandler = (req, res, next) => {
-  if (req.auth?.role !== 'seller') {
-    res.status(403).json({ success: false, message: 'Seller access required' });
-    return;
-  }
-  next();
 };

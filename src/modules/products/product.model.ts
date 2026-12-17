@@ -1,8 +1,9 @@
 import { Schema, model } from 'mongoose';
 
-const productSchema = new Schema(
+import { PRODUCT_STATUSES, type IProduct } from './product.interface.js';
+
+const productSchema = new Schema<IProduct>(
   {
-    // Set from the verified JWT - never from the request body.
     sellerId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -20,11 +21,11 @@ const productSchema = new Schema(
     sku: { type: String, trim: true },
     status: {
       type: String,
-      enum: ['draft', 'published'],
+      enum: PRODUCT_STATUSES,
       default: 'draft',
     },
   },
   { timestamps: true }
 );
 
-export const Product = model('Product', productSchema);
+export const Product = model<IProduct>('Product', productSchema);

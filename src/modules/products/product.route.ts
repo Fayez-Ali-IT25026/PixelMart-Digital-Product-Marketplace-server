@@ -1,13 +1,14 @@
 import { Router } from 'express';
 
+import { requireSeller } from '../../middleware/verify-seller.js';
+import { verifyToken } from '../../middleware/verify-token.js';
 import {
   createProduct,
   deleteProduct,
   getProduct,
   listProducts,
   updateProduct,
-} from '../controllers/product.controller.js';
-import { requireSeller, verifyToken } from '../middleware/verify-token.js';
+} from './product.controller.js';
 
 const router = Router();
 
