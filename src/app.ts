@@ -2,9 +2,13 @@ import express from 'express';
 
 import { corsMiddleware } from './config/cors.js';
 import { errorHandler, notFound } from './middleware/error-handler.js';
+import cartRoutes from './modules/cart/cart.route.js';
+import checkoutRoutes from './modules/checkout/checkout.route.js';
 import adminProductRoutes from './modules/products/admin-product.route.js';
 import productRoutes from './modules/products/product.route.js';
 import publicProductRoutes from './modules/products/public-product.route.js';
+import publicReviewRoutes from './modules/reviews/public-review.route.js';
+import reviewRoutes from './modules/reviews/review.route.js';
 import adminSellerApplicationRoutes from './modules/seller-applications/admin-seller-application.route.js';
 import sellerApplicationRoutes from './modules/seller-applications/seller-application.route.js';
 import publicSellerRoutes from './modules/users/public-seller.route.js';
@@ -27,7 +31,11 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/cart', cartRoutes);
+app.use('/api/v1/checkout', checkoutRoutes);
+app.use('/api/v1/reviews', reviewRoutes);
 app.use('/api/v1/public/products', publicProductRoutes);
+app.use('/api/v1/public', publicReviewRoutes);
 app.use('/api/v1/admin/products', adminProductRoutes);
 app.use('/api/v1/seller-applications', sellerApplicationRoutes);
 app.use('/api/v1/admin/users', adminUserRoutes);
