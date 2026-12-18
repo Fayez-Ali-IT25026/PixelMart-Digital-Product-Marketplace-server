@@ -6,6 +6,7 @@ import stripe from '../../config/stripe.js';
 import { AppError } from '../../utils/app-error.js';
 import { normalizeProductStatus } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
+import type { BuyerOrderDto } from './order.interface.js';
 import { Order } from './order.model.js';
 
 export type PrepareOrderItemInput = {
@@ -194,6 +195,119 @@ export async function createCheckoutSession(
     console.error('Failed to create Stripe Checkout Session:', error);
     throw new AppError(502, 'Could not start checkout. Please try again.');
   }
+}
+
+type OrderRecord = {
+  _id: Types.ObjectId;
+  status: string;
+  currency: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  items: Array<{
+    productId: Types.ObjectId;
+    name: string;
+    price: number;
+    quantity: number;
+  }>;
+  stripePaymentIntentId?: string;
+  stripeCheckoutSessionId?: string;
+  paidAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+};
+
+/** First image of each purchased product, when it still exists. */
+async function productImageMap(productIds: Types.ObjectId[]) {
+  const unique = [...new Set(productIds.map((id) => id.toString()))].map(
+    (id) => new Types.ObjectId(id)
+  );
+  if (unique.length === 0) return new Map<string, string | null>();
+
+  const products = await Product.find({ _id: { $in: unique } })
+    .select('images')
+    .lean<Array<{ _id: Types.ObjectId; images?: string[] }>>();
+
+  return new Map(products.map((product) => [product._id.toString(), product.images?.[0] ?? null]));
+}
+
+function toBuyerOrder(
+  order: OrderRecord,
+  images: Map<string, string | null>
+): BuyerOrderDto {
+  const items = order.items.map((item) => ({
+    productId: item.productId.toString(),
+    // Snapshot name/price: they survive product edits and deletion.
+    name: item.name,
+    price: item.price,
+    quantity: item.quantity,
+    lineTotal: item.price * item.quantity,
+    image: images.get(item.productId.toString()) ?? null,
+  }));
+
+  return {
+    id: order._id.toString(),
+    status: order.status as BuyerOrderDto['status'],
+    currency: order.currency ?? 'BDT',
+    subtotal: order.subtotal,
+    discount: order.discount,
+    total: order.total,
+    items,
+    itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+    stripePaymentIntentId: order.stripePaymentIntentId ?? null,
+    stripeCheckoutSessionId: order.stripeCheckoutSessionId ?? null,
+    paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+    createdAt: order.createdAt ? order.createdAt.toISOString() : null,
+    updatedAt: order.updatedAt ? order.updatedAt.toISOString() : null,
+  };
+}
+
+/** GET /orders - the authenticated buyer's own orders, newest first. */
+export async function listMyOrders(buyerId: Types.ObjectId, page: number, limit: number) {
+  const filter = { userId: buyerId };
+
+  const [orders, total] = await Promise.all([
+    Order.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean<OrderRecord[]>(),
+    Order.countDocuments(filter),
+  ]);
+
+  const images = await productImageMap(
+    orders.flatMap((order) => order.items.map((item) => item.productId))
+  );
+
+  return {
+    orders: orders.map((order) => toBuyerOrder(order, images)),
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+}
+
+/** GET /orders/:orderId - 404 unless the order belongs to this buyer. */
+export async function getMyOrder(buyerId: Types.ObjectId, orderId: string) {
+  if (!Types.ObjectId.isValid(orderId)) {
+    throw new AppError(400, 'Invalid order id');
+  }
+
+  const order = await Order.findOne({
+    _id: new Types.ObjectId(orderId),
+    // Ownership is part of the query - another buyer's order is invisible.
+    userId: buyerId,
+  }).lean<OrderRecord | null>();
+
+  if (!order) throw new AppError(404, 'Order not found');
+
+  const images = await productImageMap(
+    order.items.map((item) => item.productId)
+  );
+  return toBuyerOrder(order, images);
 }
 
 /**

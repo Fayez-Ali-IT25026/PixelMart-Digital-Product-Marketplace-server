@@ -10,6 +10,7 @@ import * as orderService from './order.service.js';
 import {
   checkoutSessionSchema,
   checkoutStatusQuerySchema,
+  listOrdersQuerySchema,
 } from './order.validation.js';
 
 /** The buyer always comes from the verified token, never from the body. */
@@ -38,6 +39,30 @@ export const createCheckoutSession: RequestHandler = async (req, res) => {
     message: 'Checkout session created',
     data: result,
   });
+};
+
+/** GET /api/v1/orders - the buyer's own purchases. */
+export const listMyOrders: RequestHandler = async (req, res) => {
+  const parsed = listOrdersQuerySchema.safeParse(req.query);
+  if (!parsed.success) throw new AppError(400, 'Invalid query parameters');
+
+  const { orders, meta } = await orderService.listMyOrders(
+    buyerIdOf(req),
+    parsed.data.page,
+    parsed.data.limit
+  );
+
+  res.status(200).json({ success: true, data: orders, meta });
+};
+
+/** GET /api/v1/orders/:orderId - one of the buyer's own orders. */
+export const getMyOrder: RequestHandler = async (req, res) => {
+  const raw = req.params.orderId;
+  const orderId = Array.isArray(raw) ? raw[0] : raw;
+  if (!orderId) throw new AppError(400, 'Invalid order id');
+
+  const order = await orderService.getMyOrder(buyerIdOf(req), orderId);
+  res.status(200).json({ success: true, data: order });
 };
 
 /**

@@ -20,6 +20,7 @@ const productFields = {
   sku: z.string().trim().max(60).optional(),
   fileType: z.enum(PRODUCT_FILE_TYPES).optional(),
   fileSizeBytes: z.number().int().min(0).optional(),
+  fileUrl: z.url('File URL must be a valid URL').max(500).optional(),
   tags: z.array(z.string().trim().min(1).max(24)).max(8).optional(),
 };
 

@@ -35,6 +35,8 @@ export interface IProduct {
   fileType?: ProductFileType;
   /** Size of the delivered digital file, in bytes. */
   fileSizeBytes?: number;
+  /** Delivery URL - never exposed publicly, only through the download API. */
+  fileUrl?: string;
   tags?: string[];
   /** Aggregates maintained by the (future) reviews module. */
   ratingAverage?: number;
@@ -67,6 +69,7 @@ export type ProductLike = {
   sku?: string;
   fileType?: string;
   fileSizeBytes?: number;
+  fileUrl?: string;
   tags?: string[];
   ratingAverage?: number;
   ratingCount?: number;

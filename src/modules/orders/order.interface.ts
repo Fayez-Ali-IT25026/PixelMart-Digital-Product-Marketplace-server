@@ -15,6 +15,33 @@ export interface IOrderItem {
  * Purchase record. Orders are created by checkout/payment integration - a
  * review only qualifies when the order is `paid`, never while pending.
  */
+/** Item shape returned to buyers (order snapshot + current product image). */
+export type BuyerOrderItemDto = {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  lineTotal: number;
+  image: string | null;
+};
+
+/** A buyer's own order - no other user's data is ever included. */
+export type BuyerOrderDto = {
+  id: string;
+  status: OrderStatus;
+  currency: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  items: BuyerOrderItemDto[];
+  itemCount: number;
+  stripePaymentIntentId: string | null;
+  stripeCheckoutSessionId: string | null;
+  paidAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
 export interface IOrder {
   userId: Types.ObjectId;
   items: IOrderItem[];

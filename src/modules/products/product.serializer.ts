@@ -17,6 +17,7 @@ export type SellerProductDto = {
   sku: string | null;
   fileType: string | null;
   fileSizeBytes: number | null;
+  fileUrl: string | null;
   tags: string[];
   status: ProductStatus;
   rejectionReason: string | null;
@@ -38,6 +39,7 @@ export type AdminProductDto = {
   brand: string | null;
   sku: string | null;
   fileType: string | null;
+  fileUrl: string | null;
   status: ProductStatus;
   rejectionReason: string | null;
   reviewedAt: string | null;
@@ -92,6 +94,7 @@ export function toSellerProduct(product: ProductLike): SellerProductDto {
     sku: product.sku ?? null,
     fileType: product.fileType ?? null,
     fileSizeBytes: product.fileSizeBytes ?? null,
+    fileUrl: product.fileUrl ?? null,
     tags: product.tags ?? [],
     status: normalizeProductStatus(product.status),
     rejectionReason: product.rejectionReason ?? null,
@@ -119,6 +122,7 @@ export function toAdminProduct(
     brand: product.brand ?? null,
     sku: product.sku ?? null,
     fileType: product.fileType ?? null,
+    fileUrl: product.fileUrl ?? null,
     status: normalizeProductStatus(product.status),
     rejectionReason: product.rejectionReason ?? null,
     reviewedAt: iso(product.reviewedAt),

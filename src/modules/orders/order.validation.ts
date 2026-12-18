@@ -21,6 +21,11 @@ export const checkoutSessionSchema = z.object({
 
 export type CheckoutSessionInput = z.infer<typeof checkoutSessionSchema>;
 
+export const listOrdersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
 /** Only the Stripe session id comes from the query string. */
 export const checkoutStatusQuerySchema = z.object({
   session_id: z
