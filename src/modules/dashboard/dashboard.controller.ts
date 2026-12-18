@@ -40,7 +40,12 @@ export const getSellerDashboard: RequestHandler = async (req, res) => {
 /** GET /api/v1/seller/dashboard/sales */
 export const getSellerSalesList: RequestHandler = async (req, res) => {
   const parsed = sellerSalesQuerySchema.safeParse(req.query);
-  if (!parsed.success) throw new AppError(400, 'Invalid query parameters');
+  if (!parsed.success) {
+    throw new AppError(
+      400,
+      parsed.error.issues[0]?.message ?? 'Invalid query parameters'
+    );
+  }
 
   const sales = await getSellerSales(sellerIdOf(req), parsed.data);
   res.status(200).json({ success: true, data: sales });

@@ -237,9 +237,9 @@ type SellerSalesListFacet = {
  */
 export async function getSellerSales(
   sellerId: Types.ObjectId,
-  query: { search?: string; page: number; limit: number }
+  query: { search?: string; from?: Date; to?: Date; page: number; limit: number }
 ) {
-  const { search, page, limit } = query;
+  const { search, from, to, page, limit } = query;
 
   type AggregatePipeline = Parameters<typeof Order.aggregate>[0];
 
@@ -270,13 +270,25 @@ export async function getSellerSales(
     });
   }
 
-  pipeline.push(
-    {
-      $addFields: {
-        itemGross: { $multiply: ['$items.price', '$items.quantity'] },
-        purchasedAt: { $ifNull: ['$paidAt', '$createdAt'] },
-      },
+  pipeline.push({
+    $addFields: {
+      itemGross: { $multiply: ['$items.price', '$items.quantity'] },
+      purchasedAt: { $ifNull: ['$paidAt', '$createdAt'] },
     },
+  });
+
+  if (from || to) {
+    pipeline.push({
+      $match: {
+        purchasedAt: {
+          ...(from ? { $gte: from } : {}),
+          ...(to ? { $lte: to } : {}),
+        },
+      },
+    });
+  }
+
+  pipeline.push(
     { $sort: { purchasedAt: -1 } },
     {
       $facet: {
