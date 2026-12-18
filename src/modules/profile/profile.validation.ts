@@ -22,6 +22,14 @@ export const updateProfileSchema = z
       .trim()
       .max(200, 'Contact information is too long')
       .optional(),
+    location: z.string().trim().max(100, 'Location is too long').optional(),
+    gender: z.string().trim().max(30, 'Gender is too long').optional(),
+    dateOfBirth: z
+      .union([z.coerce.date(), z.literal('')])
+      .optional()
+      .refine((value) => !(value instanceof Date) || value <= new Date(), {
+        message: 'Date of birth must be in the past',
+      }),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

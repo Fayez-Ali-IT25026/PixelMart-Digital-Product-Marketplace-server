@@ -21,6 +21,9 @@ export interface IUser {
   bio?: string;
   /** Public contact text (support email, website…) chosen by the seller. */
   contactInfo?: string;
+  location?: string;
+  gender?: string;
+  dateOfBirth?: Date;
   role?: UserRole;
   /** "blocked" loses access; a missing value is treated as active. */
   status?: UserStatus;
