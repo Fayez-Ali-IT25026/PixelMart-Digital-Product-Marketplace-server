@@ -3,6 +3,7 @@ import { Types, type QueryFilter } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
 import { escapeRegex } from '../../utils/query.js';
 import { userContact, userContactMap } from '../users/user.lookup.js';
+import { User } from '../users/user.model.js';
 import {
   PUBLIC_PRODUCT_CLAUSE,
   type IProduct,
@@ -47,8 +48,22 @@ export async function listPublicProducts(query: PublicListQueryInput) {
     clauses.push({ ratingAverage: { $gte: rating } });
   }
   if (search) {
+    // Escaped and length-limited by the query schema - no regex injection.
     const pattern = new RegExp(escapeRegex(search), 'i');
-    clauses.push({ $or: [{ name: pattern }, { description: pattern }] });
+
+    const matchingSellers = await User.find({ name: pattern })
+      .select('_id')
+      .lean<Array<{ _id: Types.ObjectId }>>();
+
+    clauses.push({
+      $or: [
+        { name: pattern },
+        { description: pattern },
+        { tags: pattern },
+        { category: pattern },
+        { sellerId: { $in: matchingSellers.map((seller) => seller._id) } },
+      ],
+    });
   }
   if (minPrice !== undefined || maxPrice !== undefined) {
     const range: Record<string, unknown>[] = [];
