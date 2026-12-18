@@ -7,6 +7,8 @@ export type PublicSeller = {
   id: string;
   name: string;
   image: string | null;
+  bio: string | null;
+  contactInfo: string | null;
   memberSince: string | null;
 };
 
@@ -17,11 +19,13 @@ export async function getPublicSeller(sellerId: string): Promise<PublicSeller> {
   }
 
   const seller = await User.findById(sellerId)
-    .select('name image role status createdAt')
+    .select('name image bio contactInfo role status createdAt')
     .lean<{
       _id: Types.ObjectId;
       name: string;
       image?: string | null;
+      bio?: string;
+      contactInfo?: string;
       role?: string;
       status?: string;
       createdAt?: Date;
@@ -36,6 +40,9 @@ export async function getPublicSeller(sellerId: string): Promise<PublicSeller> {
     id: seller._id.toString(),
     name: seller.name,
     image: seller.image ?? null,
+    // Only seller-authored public fields - never email or phone.
+    bio: seller.bio ?? null,
+    contactInfo: seller.contactInfo ?? null,
     memberSince: seller.createdAt ? seller.createdAt.toISOString() : null,
   };
 }

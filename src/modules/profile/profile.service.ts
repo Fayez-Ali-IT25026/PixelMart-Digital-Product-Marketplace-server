@@ -10,6 +10,7 @@ export type ProfileDto = {
   image: string | null;
   phone: string | null;
   bio: string | null;
+  contactInfo: string | null;
   role: UserRole;
 };
 
@@ -20,6 +21,7 @@ type ProfileRecord = {
   image?: string | null;
   phone?: string;
   bio?: string;
+  contactInfo?: string;
   role?: UserRole;
 };
 
@@ -31,6 +33,7 @@ function serialize(user: ProfileRecord): ProfileDto {
     image: user.image ?? null,
     phone: user.phone ?? null,
     bio: user.bio ?? null,
+    contactInfo: user.contactInfo ?? null,
     role: user.role ?? 'buyer',
   };
 }
@@ -38,7 +41,7 @@ function serialize(user: ProfileRecord): ProfileDto {
 /** The signed-in user's own profile - never another user's. */
 export async function getProfile(userId: string) {
   const user = await User.findById(userId)
-    .select('name email image phone bio role')
+    .select('name email image phone bio contactInfo role')
     .lean<ProfileRecord | null>();
 
   if (!user) throw new AppError(404, 'Account not found');
@@ -54,6 +57,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
   if (input.image !== undefined) user.image = input.image || null;
   if (input.phone !== undefined) user.phone = input.phone || undefined;
   if (input.bio !== undefined) user.bio = input.bio || undefined;
+  if (input.contactInfo !== undefined) user.contactInfo = input.contactInfo || undefined;
 
   await user.save();
   return serialize(user);

@@ -16,8 +16,11 @@ export interface IUser {
   email: string;
   emailVerified?: boolean;
   image?: string | null;
+  /** Private contact number - never exposed publicly. */
   phone?: string;
   bio?: string;
+  /** Public contact text (support email, website…) chosen by the seller. */
+  contactInfo?: string;
   role?: UserRole;
   /** "blocked" loses access; a missing value is treated as active. */
   status?: UserStatus;

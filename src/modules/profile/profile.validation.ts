@@ -17,6 +17,11 @@ export const updateProfileSchema = z
       .optional(),
     phone: z.string().trim().max(20, 'Phone is too long').optional(),
     bio: z.string().trim().max(500, 'Bio must be 500 characters or less').optional(),
+    contactInfo: z
+      .string()
+      .trim()
+      .max(200, 'Contact information is too long')
+      .optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

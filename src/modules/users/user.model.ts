@@ -13,6 +13,7 @@ const userSchema = new Schema<IUser>(
     // Profile fields editable through the allowlisted profile API only.
     phone: { type: String, trim: true },
     bio: { type: String, trim: true },
+    contactInfo: { type: String, trim: true },
     role: { type: String, enum: USER_ROLES, default: 'buyer' },
     status: { type: String, enum: USER_STATUSES, default: 'active' },
   },
