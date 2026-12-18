@@ -10,6 +10,7 @@ import sellerDashboardRoutes from './modules/dashboard/seller-dashboard.route.js
 import downloadRoutes from './modules/downloads/download.route.js';
 import { handleStripeWebhook } from './modules/orders/order.controller.js';
 import orderRoutes from './modules/orders/order.route.js';
+import paymentRoutes from './modules/payments/payment.route.js';
 import adminProductRoutes from './modules/products/admin-product.route.js';
 import productRoutes from './modules/products/product.route.js';
 import publicProductRoutes from './modules/products/public-product.route.js';
@@ -50,6 +51,7 @@ app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/profile', profileRoutes);
 app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/orders', orderRoutes);
+app.use('/api/v1/admin/payments', paymentRoutes);
 app.use('/api/v1/downloads', downloadRoutes);
 app.use('/api/v1/buyer/dashboard', dashboardRoutes);
 app.use('/api/v1/admin/dashboard', adminDashboardRoutes);
