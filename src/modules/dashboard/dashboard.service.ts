@@ -1,11 +1,13 @@
 import { Types } from 'mongoose';
 
+import { AppError } from '../../utils/app-error.js';
 import { recentDownloads } from '../downloads/download.service.js';
 import { Order } from '../orders/order.model.js';
 import { listMyOrders } from '../orders/order.service.js';
 import { normalizeProductStatus, statusClause } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
 import { Review } from '../reviews/review.model.js';
+import { User } from '../users/user.model.js';
 import { escapeRegex } from '../../utils/query.js';
 
 /**
@@ -194,6 +196,140 @@ export async function getSellerOverview(sellerId: Types.ObjectId) {
       sold: entry.sold,
       revenue: entry.revenue,
     })),
+  };
+}
+
+export type SellerReviewItemDto = {
+  id: string;
+  customerName: string;
+  customerImage: string | null;
+  productId: string;
+  productName: string;
+  productImage: string | null;
+  rating: number;
+  comment: string;
+  createdAt: string | null;
+};
+
+type ReviewRecord = {
+  _id: Types.ObjectId;
+  productId: Types.ObjectId;
+  userId: Types.ObjectId;
+  rating: number;
+  text: string;
+  createdAt?: Date;
+};
+
+/**
+ * Reviews for the authenticated seller's products only.
+ * Read-only - sellers can never edit or delete a customer review here.
+ */
+export async function getSellerReviews(
+  sellerId: Types.ObjectId,
+  query: {
+    product?: string;
+    rating?: number;
+    search?: string;
+    page: number;
+    limit: number;
+  }
+) {
+  const { product, rating, search, page, limit } = query;
+
+  const products = await Product.find({ sellerId })
+    .select('name images')
+    .lean<Array<{ _id: Types.ObjectId; name: string; images?: string[] }>>();
+
+  const productMap = new Map(
+    products.map((entry) => [entry._id.toString(), entry])
+  );
+
+  // A product filter must be one of this seller's own products.
+  if (product && !productMap.has(product)) {
+    throw new AppError(404, 'Product not found');
+  }
+
+  const clauses: Record<string, unknown>[] = [
+    { productId: { $in: products.map((entry) => entry._id) } },
+  ];
+  if (product) clauses.push({ productId: new Types.ObjectId(product) });
+  if (rating) clauses.push({ rating });
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), 'i');
+    const matchingProductIds = products
+      .filter((entry) => pattern.test(entry.name))
+      .map((entry) => entry._id);
+    const matchingUsers = await User.find({ name: pattern })
+      .select('_id')
+      .lean<Array<{ _id: Types.ObjectId }>>();
+
+    clauses.push({
+      $or: [
+        { productId: { $in: matchingProductIds } },
+        { userId: { $in: matchingUsers.map((entry) => entry._id) } },
+      ],
+    });
+  }
+
+  const filter = { $and: clauses };
+
+  const [reviews, total, summary] = await Promise.all([
+    Review.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean<ReviewRecord[]>(),
+    Review.countDocuments(filter),
+    Review.aggregate<{ _id: null; average: number }>([
+      { $match: filter },
+      { $group: { _id: null, average: { $avg: '$rating' } } },
+    ]),
+  ]);
+
+  const customers = await User.find({
+    _id: { $in: reviews.map((review) => review.userId) },
+  })
+    .select('name image')
+    .lean<Array<{ _id: Types.ObjectId; name: string; image?: string | null }>>();
+
+  const customerMap = new Map(
+    customers.map((customer) => [customer._id.toString(), customer])
+  );
+
+  const items: SellerReviewItemDto[] = reviews.map((review) => {
+    const customer = customerMap.get(review.userId.toString());
+    const reviewedProduct = productMap.get(review.productId.toString());
+
+    return {
+      id: review._id.toString(),
+      customerName: customer?.name ?? 'PIXELMART customer',
+      customerImage: customer?.image ?? null,
+      productId: review.productId.toString(),
+      productName: reviewedProduct?.name ?? 'Unavailable product',
+      productImage: reviewedProduct?.images?.[0] ?? null,
+      rating: review.rating,
+      comment: review.text,
+      createdAt: review.createdAt ? review.createdAt.toISOString() : null,
+    };
+  });
+
+  return {
+    items,
+    // Filter options for the UI - never another seller's products.
+    products: products.map((entry) => ({
+      id: entry._id.toString(),
+      name: entry.name,
+    })),
+    summary: {
+      averageRating: Math.round((summary[0]?.average ?? 0) * 10) / 10,
+      totalReviews: total,
+    },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
   };
 }
 

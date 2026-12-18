@@ -5,9 +5,13 @@ import { AppError } from '../../utils/app-error.js';
 import {
   getBuyerOverview,
   getSellerOverview,
+  getSellerReviews,
   getSellerSales,
 } from './dashboard.service.js';
-import { sellerSalesQuerySchema } from './dashboard.validation.js';
+import {
+  sellerReviewsQuerySchema,
+  sellerSalesQuerySchema,
+} from './dashboard.validation.js';
 
 function buyerIdOf(req: Request): Types.ObjectId {
   const userId = req.auth?.userId;
@@ -35,6 +39,17 @@ function sellerIdOf(req: Request): Types.ObjectId {
 export const getSellerDashboard: RequestHandler = async (req, res) => {
   const overview = await getSellerOverview(sellerIdOf(req));
   res.status(200).json({ success: true, data: overview });
+};
+
+/** GET /api/v1/seller/dashboard/reviews */
+export const getSellerReviewsList: RequestHandler = async (req, res) => {
+  const parsed = sellerReviewsQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    throw new AppError(400, parsed.error.issues[0]?.message ?? 'Invalid query parameters');
+  }
+
+  const reviews = await getSellerReviews(sellerIdOf(req), parsed.data);
+  res.status(200).json({ success: true, data: reviews });
 };
 
 /** GET /api/v1/seller/dashboard/sales */
