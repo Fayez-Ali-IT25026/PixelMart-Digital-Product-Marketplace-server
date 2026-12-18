@@ -42,6 +42,36 @@ export type BuyerOrderDto = {
   updatedAt: string | null;
 };
 
+/** Order row/details returned by the admin API. */
+export type AdminOrderItemDto = {
+  productId: string;
+  name: string;
+  image: string | null;
+  price: number;
+  quantity: number;
+  lineTotal: number;
+};
+
+export type AdminOrderDto = {
+  id: string;
+  userId: string;
+  buyerName: string;
+  buyerEmail: string;
+  items: AdminOrderItemDto[];
+  itemCount: number;
+  subtotal: number;
+  discount: number;
+  total: number;
+  currency: string;
+  /** Stored order status - the payment state is derived from paidAt/status. */
+  status: OrderStatus;
+  stripeCheckoutSessionId: string | null;
+  stripePaymentIntentId: string | null;
+  paidAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
 export interface IOrder {
   userId: Types.ObjectId;
   items: IOrderItem[];
