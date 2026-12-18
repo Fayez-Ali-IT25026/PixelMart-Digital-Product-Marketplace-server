@@ -190,6 +190,19 @@ export async function blockUser(userId: string) {
 
     user.status = 'blocked';
     await user.save({ session });
+
+    // Revoke every existing session so the block applies immediately to all
+    // authenticated endpoints (including Better Auth's own /api/auth routes),
+    // not just the ones that re-check the account status. Unblocking lets the
+    // user sign in again - their account is intact.
+    await mongoose.connection.collection('session').deleteMany(
+      {
+        // userId may be stored as an ObjectId or a string depending on adapter.
+        $or: [{ userId: user._id }, { userId: user._id.toString() }],
+      },
+      { session }
+    );
+
     return serializeUser(user);
   });
 }

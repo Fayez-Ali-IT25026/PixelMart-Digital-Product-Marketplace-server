@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
 import {
+  getAdminOverview,
   getBuyerOverview,
   getSellerOverview,
   getSellerReviews,
@@ -34,6 +35,12 @@ function sellerIdOf(req: Request): Types.ObjectId {
   }
   return new Types.ObjectId(userId);
 }
+
+/** GET /api/v1/admin/dashboard/overview */
+export const getAdminDashboard: RequestHandler = async (_req, res) => {
+  const overview = await getAdminOverview();
+  res.status(200).json({ success: true, data: overview });
+};
 
 /** GET /api/v1/seller/dashboard/overview */
 export const getSellerDashboard: RequestHandler = async (req, res) => {

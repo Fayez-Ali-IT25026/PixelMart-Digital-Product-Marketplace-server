@@ -199,6 +199,109 @@ export async function getSellerOverview(sellerId: Types.ObjectId) {
   };
 }
 
+type AdminMonthlySales = { _id: string; sales: number; revenue: number };
+type AdminRegistration = { _id: string; users: number };
+type AdminCategoryCount = { _id: string | null; products: number };
+
+/**
+ * Platform-wide overview for the admin dashboard.
+ * Revenue counts only `paid` orders - i.e. payments confirmed by the
+ * signature-verified Stripe webhook - never pending or refunded ones.
+ */
+export async function getAdminOverview() {
+  const months = lastMonths(6);
+  const now = new Date();
+  const since = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months.length - 1), 1)
+  );
+
+  const [
+    totalUsers,
+    totalSellers,
+    totalBuyers,
+    totalProducts,
+    pendingApprovals,
+    totalOrders,
+    revenue,
+    monthly,
+    registrations,
+    categories,
+  ] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({ role: 'seller' }),
+    User.countDocuments({ role: 'buyer' }),
+    Product.countDocuments(),
+    // Legacy draft records count as pending too.
+    Product.countDocuments(statusClause('pending')),
+    Order.countDocuments(),
+    Order.aggregate<{ _id: null; total: number }>([
+      { $match: { status: 'paid' } },
+      { $group: { _id: null, total: { $sum: '$total' } } },
+    ]),
+    Order.aggregate<AdminMonthlySales>([
+      { $match: { status: 'paid' } },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              format: '%Y-%m',
+              date: { $ifNull: ['$paidAt', '$createdAt'] },
+            },
+          },
+          sales: { $sum: '$subtotal' },
+          revenue: { $sum: '$total' },
+        },
+      },
+    ]),
+    User.aggregate<AdminRegistration>([
+      { $match: { createdAt: { $gte: since } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+          users: { $sum: 1 },
+        },
+      },
+    ]),
+    Product.aggregate<AdminCategoryCount>([
+      { $group: { _id: '$category', products: { $sum: 1 } } },
+      { $sort: { products: -1, _id: 1 } },
+    ]),
+  ]);
+
+  const monthlyMap = new Map(monthly.map((entry) => [entry._id, entry]));
+  const registrationMap = new Map(
+    registrations.map((entry) => [entry._id, entry.users])
+  );
+
+  return {
+    statistics: {
+      totalUsers,
+      totalSellers,
+      totalBuyers,
+      totalProducts,
+      pendingApprovals,
+      totalOrders,
+      verifiedRevenue: revenue[0]?.total ?? 0,
+    },
+    // Real months; months without transactions are genuine zeros.
+    monthlySalesRevenue: months.map((month) => ({
+      month: month.key,
+      label: month.label,
+      sales: monthlyMap.get(month.key)?.sales ?? 0,
+      revenue: monthlyMap.get(month.key)?.revenue ?? 0,
+    })),
+    userRegistrations: months.map((month) => ({
+      month: month.key,
+      label: month.label,
+      users: registrationMap.get(month.key) ?? 0,
+    })),
+    categoryDistribution: categories.map((entry) => ({
+      category: entry._id || 'Uncategorized',
+      products: entry.products,
+    })),
+  };
+}
+
 export type SellerReviewItemDto = {
   id: string;
   customerName: string;
