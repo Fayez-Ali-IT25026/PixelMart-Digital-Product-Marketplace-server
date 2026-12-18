@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
 import { Order } from '../orders/order.model.js';
@@ -17,8 +17,11 @@ import type { CreateReviewInput, UpdateReviewInput } from './review.validation.j
 
 type ReviewRecord = Pick<
   IReview,
-  'productId' | 'userId' | 'rating' | 'text' | 'createdAt' | 'updatedAt'
+  'productId' | 'userId' | 'rating' | 'text' | 'status' | 'createdAt' | 'updatedAt'
 > & { _id: Types.ObjectId };
+
+/** Removed reviews are excluded from public lists and rating aggregates. */
+const VISIBLE_REVIEW: QueryFilter<IReview> = { status: { $ne: 'removed' } };
 
 function toObjectId(id: string, label = 'review') {
   if (!Types.ObjectId.isValid(id)) throw new AppError(400, `Invalid ${label} id`);
@@ -78,7 +81,7 @@ export async function recalculateProductRating(productId: Types.ObjectId) {
     average: number;
     count: number;
   }>([
-    { $match: { productId } },
+    { $match: { productId, ...VISIBLE_REVIEW } },
     { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
   ]);
 
@@ -107,12 +110,12 @@ export async function listReviews(productId: string, page: number, limit: number
   const product = await approvedProduct(productId);
 
   const [reviews, total] = await Promise.all([
-    Review.find({ productId: product._id })
+    Review.find({ productId: product._id, ...VISIBLE_REVIEW })
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean<ReviewRecord[]>(),
-    Review.countDocuments({ productId: product._id }),
+    Review.countDocuments({ productId: product._id, ...VISIBLE_REVIEW }),
   ]);
 
   const names = await reviewerNames(reviews.map((review) => review.userId));
@@ -148,18 +151,20 @@ export async function getEligibility(
     User.findById(userObjectId).select('name').lean<{ name: string } | null>(),
   ]);
 
-  const myReview = myReviewDoc
-    ? serializeReview(myReviewDoc, reviewer?.name)
-    : null;
+  const removed = myReviewDoc?.status === 'removed';
+  const myReview =
+    myReviewDoc && !removed ? serializeReview(myReviewDoc, reviewer?.name) : null;
   const isSeller = product.sellerId.equals(userObjectId);
 
   let reason: string | null = null;
   if (isSeller) reason = 'You cannot review your own product.';
   else if (!purchased) reason = 'Only verified purchasers can review this product.';
+  else if (removed) reason = 'Your review was removed by a moderator.';
   else if (myReview) reason = 'You already reviewed this product.';
 
   return {
-    canReview: purchased && !isSeller && !myReview,
+    // A removed review still occupies the one-review slot.
+    canReview: purchased && !isSeller && !myReviewDoc,
     hasPurchased: purchased,
     isSeller,
     reason,
@@ -172,15 +177,15 @@ export async function listMyReviews(userId: string, page: number, limit: number)
   const userObjectId = new Types.ObjectId(userId);
 
   const [reviews, total, reviewer, stats] = await Promise.all([
-    Review.find({ userId: userObjectId })
+    Review.find({ userId: userObjectId, ...VISIBLE_REVIEW })
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean<ReviewRecord[]>(),
-    Review.countDocuments({ userId: userObjectId }),
+    Review.countDocuments({ userId: userObjectId, ...VISIBLE_REVIEW }),
     User.findById(userObjectId).select('name').lean<{ name: string } | null>(),
     Review.aggregate<{ _id: null; average: number }>([
-      { $match: { userId: userObjectId } },
+      { $match: { userId: userObjectId, ...VISIBLE_REVIEW } },
       { $group: { _id: null, average: { $avg: '$rating' } } },
     ]),
   ]);
@@ -340,6 +345,8 @@ export async function updateReview(
   const review = await Review.findOne({
     _id: toObjectId(reviewId),
     userId: new Types.ObjectId(userId),
+    // A moderated review can't be edited back into view.
+    ...VISIBLE_REVIEW,
   });
   if (!review) throw new AppError(404, 'Review not found');
 
@@ -359,6 +366,7 @@ export async function deleteReview(userId: string, reviewId: string) {
   const review = await Review.findOneAndDelete({
     _id: toObjectId(reviewId),
     userId: new Types.ObjectId(userId),
+    ...VISIBLE_REVIEW,
   });
   if (!review) throw new AppError(404, 'Review not found');
 
