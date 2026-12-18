@@ -2,7 +2,12 @@ import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
-import { getBuyerOverview, getSellerOverview } from './dashboard.service.js';
+import {
+  getBuyerOverview,
+  getSellerOverview,
+  getSellerSales,
+} from './dashboard.service.js';
+import { sellerSalesQuerySchema } from './dashboard.validation.js';
 
 function buyerIdOf(req: Request): Types.ObjectId {
   const userId = req.auth?.userId;
@@ -30,4 +35,13 @@ function sellerIdOf(req: Request): Types.ObjectId {
 export const getSellerDashboard: RequestHandler = async (req, res) => {
   const overview = await getSellerOverview(sellerIdOf(req));
   res.status(200).json({ success: true, data: overview });
+};
+
+/** GET /api/v1/seller/dashboard/sales */
+export const getSellerSalesList: RequestHandler = async (req, res) => {
+  const parsed = sellerSalesQuerySchema.safeParse(req.query);
+  if (!parsed.success) throw new AppError(400, 'Invalid query parameters');
+
+  const sales = await getSellerSales(sellerIdOf(req), parsed.data);
+  res.status(200).json({ success: true, data: sales });
 };

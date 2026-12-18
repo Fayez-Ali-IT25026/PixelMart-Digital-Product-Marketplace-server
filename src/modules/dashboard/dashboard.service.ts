@@ -1,4 +1,4 @@
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 import { recentDownloads } from '../downloads/download.service.js';
 import { Order } from '../orders/order.model.js';
@@ -6,6 +6,7 @@ import { listMyOrders } from '../orders/order.service.js';
 import { normalizeProductStatus, statusClause } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
 import { Review } from '../reviews/review.model.js';
+import { escapeRegex } from '../../utils/query.js';
 
 /**
  * Everything in the buyer overview for one authenticated buyer.
@@ -193,5 +194,175 @@ export async function getSellerOverview(sellerId: Types.ObjectId) {
       sold: entry.sold,
       revenue: entry.revenue,
     })),
+  };
+}
+
+export type SellerSaleItemDto = {
+  orderId: string;
+  productId: string;
+  productName: string;
+  image: string | null;
+  purchasedAt: string;
+  quantity: number;
+  unitPrice: number;
+  grossSale: number;
+  commission: number;
+  netEarnings: number;
+};
+
+type SellerSalesListFacet = {
+  items: Array<{
+    orderId: string;
+    productId: string;
+    productName: string;
+    purchasedAt: Date;
+    quantity: number;
+    unitPrice: number;
+    grossSale: number;
+    commission: number;
+  }>;
+  summary: Array<{
+    _id: null;
+    grossSales: number;
+    commission: number;
+    totalQuantity: number;
+  }>;
+  total: Array<{ count: number }>;
+};
+
+/**
+ * One row per paid order item belonging to this seller.
+ * Gross = item price × quantity; commission and net are rounded per row so
+ * the table and the totals always agree.
+ */
+export async function getSellerSales(
+  sellerId: Types.ObjectId,
+  query: { search?: string; page: number; limit: number }
+) {
+  const { search, page, limit } = query;
+
+  type AggregatePipeline = Parameters<typeof Order.aggregate>[0];
+
+  const pipeline: AggregatePipeline = [
+    { $match: { status: 'paid', 'items.sellerId': sellerId } },
+    { $unwind: '$items' },
+    { $match: { 'items.sellerId': sellerId } },
+  ];
+
+  if (search) {
+    const escaped = escapeRegex(search);
+    pipeline.push({
+      $match: {
+        $or: [
+          { 'items.name': { $regex: escaped, $options: 'i' } },
+          // Partial order-id search (the id is an ObjectId).
+          {
+            $expr: {
+              $regexMatch: {
+                input: { $toString: '$_id' },
+                regex: escaped,
+                options: 'i',
+              },
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  pipeline.push(
+    {
+      $addFields: {
+        itemGross: { $multiply: ['$items.price', '$items.quantity'] },
+        purchasedAt: { $ifNull: ['$paidAt', '$createdAt'] },
+      },
+    },
+    { $sort: { purchasedAt: -1 } },
+    {
+      $facet: {
+        items: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          {
+            $project: {
+              _id: 0,
+              orderId: { $toString: '$_id' },
+              productId: { $toString: '$items.productId' },
+              productName: '$items.name',
+              purchasedAt: 1,
+              quantity: '$items.quantity',
+              unitPrice: '$items.price',
+              grossSale: '$itemGross',
+              commission: {
+                $round: [{ $multiply: ['$itemGross', COMMISSION_RATE] }, 0],
+              },
+            },
+          },
+        ],
+        summary: [
+          {
+            $group: {
+              _id: null,
+              grossSales: { $sum: '$itemGross' },
+              commission: {
+                $sum: {
+                  $round: [{ $multiply: ['$itemGross', COMMISSION_RATE] }, 0],
+                },
+              },
+              totalQuantity: { $sum: '$items.quantity' },
+            },
+          },
+        ],
+        total: [{ $count: 'count' }],
+      },
+    }
+  );
+
+  const [result] = await Order.aggregate<SellerSalesListFacet>(pipeline);
+
+  const items = result?.items ?? [];
+  const summary = result?.summary[0] ?? {
+    grossSales: 0,
+    commission: 0,
+    totalQuantity: 0,
+  };
+  const total = result?.total[0]?.count ?? 0;
+
+  // Thumbnails come from the current product (the order keeps a name snapshot).
+  const products = await Product.find({
+    _id: { $in: items.map((item) => new Types.ObjectId(item.productId)) },
+  })
+    .select('images')
+    .lean<Array<{ _id: Types.ObjectId; images?: string[] }>>();
+
+  const imageMap = new Map(
+    products.map((product) => [product._id.toString(), product.images?.[0] ?? null])
+  );
+
+  return {
+    items: items.map((item) => ({
+      orderId: item.orderId,
+      productId: item.productId,
+      productName: item.productName,
+      image: imageMap.get(item.productId) ?? null,
+      purchasedAt: item.purchasedAt.toISOString(),
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      grossSale: item.grossSale,
+      commission: item.commission,
+      netEarnings: item.grossSale - item.commission,
+    })),
+    summary: {
+      grossSales: summary.grossSales,
+      commission: summary.commission,
+      netEarnings: summary.grossSales - summary.commission,
+      totalQuantity: summary.totalQuantity,
+    },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
   };
 }
