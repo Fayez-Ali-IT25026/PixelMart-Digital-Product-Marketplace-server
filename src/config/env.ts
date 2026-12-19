@@ -12,10 +12,8 @@ interface EnvConfig {
   CLIENT_ORIGINS: string[];
   /** Stripe signing secret for webhook verification (empty when not set). */
   STRIPE_WEBHOOK_SECRET: string;
-  /** Gemini API key for fetching crypto prices (empty when not set). */
+  /** Gemini API key for AI product recommendations (empty when not set). */
   GEMINI_API_KEY: string;
-  /** Gemini API secret for fetching crypto prices (empty when not set). */
-  // GEMINI_API_SECRET: string;
   GEMINI_MODEL: string;
 }
 
@@ -45,7 +43,6 @@ const env: EnvConfig = {
   CLIENT_ORIGINS: parseOrigins(process.env.CLIENT_ORIGINS),
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-  // GEMINI_API_SECRET: process.env.GEMINI_API_SECRET || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-helium',
 };
 

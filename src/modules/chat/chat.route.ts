@@ -1,24 +1,8 @@
-import { Router } from "express";
-import { GoogleGenAI } from "@google/genai";
-import env from "../../config/env.js";
+import { Router } from 'express';
 
-export const chatRoute =  Router()  
+import { recommend } from './chat.controller.js';
 
+export const chatRoute = Router();
 
-chatRoute.get("/general", async (req, res) => {
-
-const ai = new GoogleGenAI({apiKey: env.GEMINI_API_KEY, });
-
-const interaction = await ai.interactions.create({
-  model: env.GEMINI_MODEL,
-  input: "Explain how AI works in a few words",
-});
-console.log(interaction.output_text);
-
-
-
-    res.status(200).json({
-        success: true,
-        message: "Chat route is working",
-    });
-});
+// AI product discovery grounded in the approved MongoDB catalogue.
+chatRoute.post('/recommend', recommend);
