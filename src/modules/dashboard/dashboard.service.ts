@@ -4,7 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { recentDownloads } from '../downloads/download.service.js';
 import { Order } from '../orders/order.model.js';
 import { listMyOrders } from '../orders/order.service.js';
-import { normalizeProductStatus, statusClause } from '../products/product.interface.js';
+import { statusClause } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
 import { Review } from '../reviews/review.model.js';
 import { User } from '../users/user.model.js';
@@ -56,21 +56,13 @@ export async function getBuyerOverview(buyerId: Types.ObjectId) {
 /** Marketplace commission used for the earnings estimate (10%). */
 const COMMISSION_RATE = 0.1;
 
-type SellerProductRecord = {
-  _id: Types.ObjectId;
-  name: string;
-  images?: string[];
-  status?: string;
-  ratingAverage?: number;
-  ratingCount?: number;
-};
-
 type SellerSalesFacet = {
   totals: Array<{ _id: null; sales: number }>;
   monthly: Array<{ _id: string; sales: number }>;
   bestSellers: Array<{
     _id: Types.ObjectId;
     name: string;
+    image?: string | null;
     sold: number;
     revenue: number;
   }>;
@@ -97,23 +89,62 @@ function lastMonths(count: number) {
  * Only `paid` orders count as sales; all values come from MongoDB.
  */
 export async function getSellerOverview(sellerId: Types.ObjectId) {
-  const products = await Product.find({ sellerId })
-    .select('name images status ratingAverage ratingCount')
-    .lean<SellerProductRecord[]>();
+  // One aggregation for every product statistic of this seller.
+  const [productStats] = await Product.aggregate<{
+    total: number;
+    approved: number;
+    pending: number;
+    rejected: number;
+    archived: number;
+    ratingSum: number;
+    ratingCount: number;
+  }>([
+    { $match: { sellerId } },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        approved: {
+          $sum: {
+            $cond: [
+              {
+                $or: [
+                  { $in: ['$status', ['approved', 'published']] },
+                  // Very old records have no status and were public.
+                  { $eq: ['$status', null] },
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+        pending: {
+          $sum: { $cond: [{ $in: ['$status', ['pending', 'draft']] }, 1, 0] },
+        },
+        rejected: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
+        archived: { $sum: { $cond: [{ $eq: ['$status', 'archived'] }, 1, 0] } },
+        ratingSum: {
+          $sum: {
+            $multiply: [
+              { $ifNull: ['$ratingAverage', 0] },
+              { $ifNull: ['$ratingCount', 0] },
+            ],
+          },
+        },
+        ratingCount: { $sum: { $ifNull: ['$ratingCount', 0] } },
+      },
+    },
+  ]);
 
-  const counts = { approved: 0, pending: 0, rejected: 0, archived: 0 };
-  let ratingSum = 0;
-  let ratingCount = 0;
-
-  for (const product of products) {
-    counts[normalizeProductStatus(product.status)] += 1;
-
-    const productRatingCount = product.ratingCount ?? 0;
-    if (productRatingCount > 0) {
-      ratingSum += (product.ratingAverage ?? 0) * productRatingCount;
-      ratingCount += productRatingCount;
-    }
-  }
+  const counts = {
+    approved: productStats?.approved ?? 0,
+    pending: productStats?.pending ?? 0,
+    rejected: productStats?.rejected ?? 0,
+  };
+  const totalProductCount = productStats?.total ?? 0;
+  const ratingSum = productStats?.ratingSum ?? 0;
+  const ratingCount = productStats?.ratingCount ?? 0;
 
   const [sales] = await Order.aggregate<SellerSalesFacet>([
     { $match: { status: 'paid', 'items.sellerId': sellerId } },
@@ -154,6 +185,24 @@ export async function getSellerOverview(sellerId: Types.ObjectId) {
           },
           { $sort: { sold: -1, revenue: -1 } },
           { $limit: 5 },
+          // Join the product for its current name and image.
+          {
+            $lookup: {
+              from: 'products',
+              localField: '_id',
+              foreignField: '_id',
+              as: 'product',
+            },
+          },
+          {
+            $project: {
+              _id: 1,
+              sold: 1,
+              revenue: 1,
+              name: { $ifNull: [{ $first: '$product.name' }, '$name'] },
+              image: { $first: { $first: '$product.images' } },
+            },
+          },
         ],
       },
     },
@@ -163,13 +212,9 @@ export async function getSellerOverview(sellerId: Types.ObjectId) {
   const monthlyMap = new Map(
     (sales?.monthly ?? []).map((entry) => [entry._id, entry.sales])
   );
-  const productMap = new Map(
-    products.map((product) => [product._id.toString(), product])
-  );
-
   return {
     statistics: {
-      totalProducts: products.length,
+      totalProducts: totalProductCount,
       approvedProducts: counts.approved,
       pendingProducts: counts.pending,
       rejectedProducts: counts.rejected,
@@ -191,8 +236,8 @@ export async function getSellerOverview(sellerId: Types.ObjectId) {
     }),
     bestSellers: (sales?.bestSellers ?? []).map((entry) => ({
       productId: entry._id.toString(),
-      name: productMap.get(entry._id.toString())?.name ?? entry.name,
-      image: productMap.get(entry._id.toString())?.images?.[0] ?? null,
+      name: entry.name,
+      image: entry.image ?? null,
       sold: entry.sold,
       revenue: entry.revenue,
     })),
@@ -215,73 +260,108 @@ export async function getAdminOverview() {
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months.length - 1), 1)
   );
 
-  const [
-    totalUsers,
-    totalSellers,
-    totalBuyers,
-    totalProducts,
-    pendingApprovals,
-    totalOrders,
-    revenue,
-    monthly,
-    registrations,
-    categories,
-  ] = await Promise.all([
-    User.countDocuments(),
-    User.countDocuments({ role: 'seller' }),
-    User.countDocuments({ role: 'buyer' }),
-    Product.countDocuments(),
-    // Legacy draft records count as pending too.
-    Product.countDocuments(statusClause('pending')),
-    Order.countDocuments(),
-    Order.aggregate<{ _id: null; total: number }>([
-      { $match: { status: 'paid' } },
-      { $group: { _id: null, total: { $sum: '$total' } } },
-    ]),
-    Order.aggregate<AdminMonthlySales>([
-      { $match: { status: 'paid' } },
+  // One $facet aggregation per collection instead of many round trips.
+  const [[userStats], [productStats], [orderStats]] = await Promise.all([
+    User.aggregate<{
+      totals: Array<{ total: number; sellers: number; buyers: number }>;
+      monthly: AdminRegistration[];
+    }>([
       {
-        $group: {
-          _id: {
-            $dateToString: {
-              format: '%Y-%m',
-              date: { $ifNull: ['$paidAt', '$createdAt'] },
+        $facet: {
+          totals: [
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                sellers: { $sum: { $cond: [{ $eq: ['$role', 'seller'] }, 1, 0] } },
+                buyers: { $sum: { $cond: [{ $eq: ['$role', 'buyer'] }, 1, 0] } },
+              },
             },
-          },
-          sales: { $sum: '$subtotal' },
-          revenue: { $sum: '$total' },
+          ],
+          monthly: [
+            { $match: { createdAt: { $gte: since } } },
+            {
+              $group: {
+                _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+                users: { $sum: 1 },
+              },
+            },
+          ],
         },
       },
     ]),
-    User.aggregate<AdminRegistration>([
-      { $match: { createdAt: { $gte: since } } },
+
+    Product.aggregate<{
+      total: Array<{ count: number }>;
+      pending: Array<{ count: number }>;
+      categories: AdminCategoryCount[];
+    }>([
       {
-        $group: {
-          _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
-          users: { $sum: 1 },
+        $facet: {
+          total: [{ $count: 'count' }],
+          // Legacy draft records count as pending too.
+          pending: [
+            { $match: { $or: [{ status: 'pending' }, { status: 'draft' }] } },
+            { $count: 'count' },
+          ],
+          categories: [
+            { $group: { _id: '$category', products: { $sum: 1 } } },
+            { $sort: { products: -1, _id: 1 } },
+          ],
         },
       },
     ]),
-    Product.aggregate<AdminCategoryCount>([
-      { $group: { _id: '$category', products: { $sum: 1 } } },
-      { $sort: { products: -1, _id: 1 } },
+
+    Order.aggregate<{
+      total: Array<{ count: number }>;
+      paid: Array<{ _id: null; revenue: number }>;
+      monthly: AdminMonthlySales[];
+    }>([
+      {
+        $facet: {
+          total: [{ $count: 'count' }],
+          paid: [
+            { $match: { status: 'paid' } },
+            { $group: { _id: null, revenue: { $sum: '$total' } } },
+          ],
+          monthly: [
+            { $match: { status: 'paid' } },
+            {
+              $group: {
+                _id: {
+                  $dateToString: {
+                    format: '%Y-%m',
+                    date: { $ifNull: ['$paidAt', '$createdAt'] },
+                  },
+                },
+                sales: { $sum: '$subtotal' },
+                revenue: { $sum: '$total' },
+              },
+            },
+          ],
+        },
+      },
     ]),
   ]);
 
-  const monthlyMap = new Map(monthly.map((entry) => [entry._id, entry]));
-  const registrationMap = new Map(
-    registrations.map((entry) => [entry._id, entry.users])
+  const monthlyMap = new Map(
+    (orderStats?.monthly ?? []).map((entry) => [entry._id, entry])
   );
+  const registrationMap = new Map(
+    (userStats?.monthly ?? []).map((entry) => [entry._id, entry.users])
+  );
+
+  const userTotals = userStats?.totals[0];
 
   return {
     statistics: {
-      totalUsers,
-      totalSellers,
-      totalBuyers,
-      totalProducts,
-      pendingApprovals,
-      totalOrders,
-      verifiedRevenue: revenue[0]?.total ?? 0,
+      totalUsers: userTotals?.total ?? 0,
+      totalSellers: userTotals?.sellers ?? 0,
+      totalBuyers: userTotals?.buyers ?? 0,
+      totalProducts: productStats?.total[0]?.count ?? 0,
+      pendingApprovals: productStats?.pending[0]?.count ?? 0,
+      totalOrders: orderStats?.total[0]?.count ?? 0,
+      verifiedRevenue: orderStats?.paid[0]?.revenue ?? 0,
     },
     // Real months; months without transactions are genuine zeros.
     monthlySalesRevenue: months.map((month) => ({
@@ -295,7 +375,7 @@ export async function getAdminOverview() {
       label: month.label,
       users: registrationMap.get(month.key) ?? 0,
     })),
-    categoryDistribution: categories.map((entry) => ({
+    categoryDistribution: (productStats?.categories ?? []).map((entry) => ({
       category: entry._id || 'Uncategorized',
       products: entry.products,
     })),
