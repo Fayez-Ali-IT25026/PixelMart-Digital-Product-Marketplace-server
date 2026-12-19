@@ -27,6 +27,7 @@ import sellerApplicationRoutes from './modules/seller-applications/seller-applic
 import publicSellerRoutes from './modules/users/public-seller.route.js';
 import adminUserRoutes from './modules/users/user.route.js';
 import wishlistRoutes from './modules/wishlist/wishlist.route.js';
+import { chatRoute } from './modules/chat/chat.route.js';
 
 const app = express();
 
@@ -76,6 +77,7 @@ app.use('/api/v1/seller-applications', sellerApplicationRoutes);
 app.use('/api/v1/admin/users', adminUserRoutes);
 app.use('/api/v1/public/sellers', publicSellerRoutes);
 app.use('/api/v1/admin/sellers', adminSellerApplicationRoutes);
+app.use('/api/v1/chat', chatRoute);
 
 app.use(notFound);
 app.use(errorHandler);
