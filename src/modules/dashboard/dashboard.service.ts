@@ -8,6 +8,7 @@ import { statusClause } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
 import { Review } from '../reviews/review.model.js';
 import { User } from '../users/user.model.js';
+import { Wishlist } from '../wishlist/wishlist.model.js';
 import { escapeRegex } from '../../utils/query.js';
 
 /**
@@ -23,6 +24,7 @@ export async function getBuyerOverview(buyerId: Types.ObjectId) {
     totalReviews,
     recentPurchases,
     downloads,
+    wishlist,
   ] = await Promise.all([
     Order.countDocuments({ userId: buyerId, status: 'paid' }),
     Order.aggregate<{ _id: null; total: number }>([
@@ -33,6 +35,9 @@ export async function getBuyerOverview(buyerId: Types.ObjectId) {
     Review.countDocuments({ userId: buyerId }),
     listMyOrders(buyerId, 1, 5),
     recentDownloads(buyerId, 5),
+    Wishlist.findOne({ buyerId })
+      .select('productIds')
+      .lean<{ productIds: Types.ObjectId[] } | null>(),
   ]);
 
   // Unique purchased products that are still available to download.
@@ -44,7 +49,10 @@ export async function getBuyerOverview(buyerId: Types.ObjectId) {
   return {
     statistics: {
       totalPurchases,
+      // Unique products across paid orders.
+      purchasedProducts: purchasedProductIds.length,
       totalAmountSpent: spent[0]?.total ?? 0,
+      wishlistItems: wishlist?.productIds.length ?? 0,
       downloadableProducts,
       totalReviews,
     },
