@@ -22,6 +22,15 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
 
+  // Malformed JSON from express.json() is a client error, not a server one.
+  if (
+    error instanceof SyntaxError &&
+    (error as { status?: number }).status === 400
+  ) {
+    res.status(400).json({ success: false, message: 'Invalid JSON body' });
+    return;
+  }
+
   console.error('Unhandled error:', error);
   res.status(500).json({
     success: false,
