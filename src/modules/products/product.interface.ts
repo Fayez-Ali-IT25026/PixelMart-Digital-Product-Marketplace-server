@@ -24,6 +24,7 @@ export interface IProduct {
   /** Set from the verified JWT - never from the request body. */
   sellerId: Types.ObjectId;
   name: string;
+  shortDescription?: string;
   description: string;
   category: string;
   price: number;
@@ -59,6 +60,7 @@ export type ProductLike = {
   _id: Types.ObjectId;
   sellerId: Types.ObjectId;
   name: string;
+  shortDescription?: string;
   description: string;
   category: string;
   price: number;

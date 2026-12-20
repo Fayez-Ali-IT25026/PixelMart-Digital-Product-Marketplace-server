@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
 import { escapeRegex } from '../../utils/query.js';
+import { Order } from '../orders/order.model.js';
 import { normalizeProductStatus, statusClause } from './product.interface.js';
 import { Product } from './product.model.js';
 import { toSellerProduct } from './product.serializer.js';
@@ -21,6 +22,20 @@ export async function createProduct(sellerId: Types.ObjectId, input: CreateProdu
   });
 
   return toSellerProduct(product);
+}
+
+/** Units sold per product, counted only from paid orders. */
+async function salesByProduct(productIds: Types.ObjectId[]) {
+  if (productIds.length === 0) return new Map<string, number>();
+
+  const rows = await Order.aggregate<{ _id: Types.ObjectId; sold: number }>([
+    { $match: { status: 'paid', 'items.productId': { $in: productIds } } },
+    { $unwind: '$items' },
+    { $match: { 'items.productId': { $in: productIds } } },
+    { $group: { _id: '$items.productId', sold: { $sum: '$items.quantity' } } },
+  ]);
+
+  return new Map(rows.map((row) => [row._id.toString(), row.sold]));
 }
 
 export async function listProducts(sellerId: Types.ObjectId, query: ListQueryInput) {
@@ -44,8 +59,13 @@ export async function listProducts(sellerId: Types.ObjectId, query: ListQueryInp
     Product.countDocuments(filter),
   ]);
 
+  const sales = await salesByProduct(products.map((product) => product._id));
+
   return {
-    products: products.map(toSellerProduct),
+    products: products.map((product) => ({
+      ...toSellerProduct(product),
+      sales: sales.get(product._id.toString()) ?? 0,
+    })),
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   };
 }

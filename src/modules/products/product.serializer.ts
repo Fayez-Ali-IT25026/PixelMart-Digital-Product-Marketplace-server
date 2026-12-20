@@ -7,6 +7,7 @@ import {
 export type SellerProductDto = {
   _id: string;
   name: string;
+  shortDescription: string | null;
   description: string;
   category: string;
   price: number;
@@ -19,6 +20,10 @@ export type SellerProductDto = {
   fileSizeBytes: number | null;
   fileUrl: string | null;
   tags: string[];
+  ratingAverage: number;
+  ratingCount: number;
+  /** Units sold - only filled in by the seller's product list. */
+  sales?: number;
   status: ProductStatus;
   rejectionReason: string | null;
   reviewedAt: string | null;
@@ -30,6 +35,7 @@ export type SellerProductDto = {
 export type AdminProductDto = {
   id: string;
   name: string;
+  shortDescription: string | null;
   description: string;
   category: string;
   price: number;
@@ -55,6 +61,7 @@ export type AdminProductDto = {
 export type PublicProductDto = {
   id: string;
   name: string;
+  shortDescription: string | null;
   description: string;
   category: string;
   price: number;
@@ -84,6 +91,7 @@ export function toSellerProduct(product: ProductLike): SellerProductDto {
   return {
     _id: product._id.toString(),
     name: product.name,
+    shortDescription: product.shortDescription ?? null,
     description: product.description,
     category: product.category,
     price: product.price,
@@ -96,6 +104,8 @@ export function toSellerProduct(product: ProductLike): SellerProductDto {
     fileSizeBytes: product.fileSizeBytes ?? null,
     fileUrl: product.fileUrl ?? null,
     tags: product.tags ?? [],
+    ratingAverage: product.ratingAverage ?? 0,
+    ratingCount: product.ratingCount ?? 0,
     status: normalizeProductStatus(product.status),
     rejectionReason: product.rejectionReason ?? null,
     reviewedAt: iso(product.reviewedAt),
@@ -113,6 +123,7 @@ export function toAdminProduct(
   return {
     id: product._id.toString(),
     name: product.name,
+    shortDescription: product.shortDescription ?? null,
     description: product.description,
     category: product.category,
     price: product.price,
@@ -141,6 +152,7 @@ export function toPublicProduct(product: ProductLike, sellerName?: string): Publ
   return {
     id: product._id.toString(),
     name: product.name,
+    shortDescription: product.shortDescription ?? null,
     description: product.description,
     category: product.category,
     price: product.price,

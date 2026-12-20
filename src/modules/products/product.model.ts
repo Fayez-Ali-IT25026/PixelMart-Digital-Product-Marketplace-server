@@ -16,6 +16,7 @@ const productSchema = new Schema<IProduct>(
       index: true,
     },
     name: { type: String, required: true, trim: true },
+    shortDescription: { type: String, trim: true, maxlength: 300 },
     description: { type: String, required: true, trim: true },
     category: { type: String, required: true, trim: true },
     price: { type: Number, required: true, min: 0 },

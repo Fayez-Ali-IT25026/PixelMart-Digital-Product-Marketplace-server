@@ -6,6 +6,13 @@ import { PRODUCT_FILE_TYPES, PRODUCT_STATUSES } from './product.interface.js';
 // decides it (pending on create/resubmit, approved/rejected/archived by admins).
 const productFields = {
   name: z.string().trim().min(3, 'Name must be at least 3 characters').max(120),
+  // Optional for backward compatibility with products created before it existed.
+  shortDescription: z
+    .string()
+    .trim()
+    .min(10, 'Short description must be at least 10 characters')
+    .max(300, 'Short description must be 300 characters or less')
+    .optional(),
   description: z
     .string()
     .trim()
