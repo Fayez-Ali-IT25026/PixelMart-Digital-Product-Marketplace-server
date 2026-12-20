@@ -89,6 +89,24 @@ export const updateProduct: RequestHandler = async (req, res) => {
   });
 };
 
+/** POST /api/v1/products/:id/file - private digital file for an owned product. */
+export const attachProductFile: RequestHandler = async (req, res) => {
+  const file = req.file;
+  if (!file) throw new AppError(400, 'No file provided');
+
+  const product = await productService.attachProductFile(
+    sellerIdOf(req),
+    productIdOf(req),
+    file
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Product file uploaded',
+    data: product,
+  });
+};
+
 /** DELETE /api/v1/products/:id - deletes a product owned by the seller. */
 export const deleteProduct: RequestHandler = async (req, res) => {
   const result = await productService.deleteProduct(sellerIdOf(req), productIdOf(req));

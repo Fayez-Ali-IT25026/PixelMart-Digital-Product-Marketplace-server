@@ -19,6 +19,7 @@ export type SellerProductDto = {
   fileType: string | null;
   fileSizeBytes: number | null;
   fileUrl: string | null;
+  fileName: string | null;
   tags: string[];
   ratingAverage: number;
   ratingCount: number;
@@ -103,6 +104,7 @@ export function toSellerProduct(product: ProductLike): SellerProductDto {
     fileType: product.fileType ?? null,
     fileSizeBytes: product.fileSizeBytes ?? null,
     fileUrl: product.fileUrl ?? null,
+    fileName: product.fileName ?? null,
     tags: product.tags ?? [],
     ratingAverage: product.ratingAverage ?? 0,
     ratingCount: product.ratingCount ?? 0,

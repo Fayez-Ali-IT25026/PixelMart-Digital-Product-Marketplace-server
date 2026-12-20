@@ -6,6 +6,7 @@ import { userContact, userContactMap } from '../users/user.lookup.js';
 import { User } from '../users/user.model.js';
 import { statusClause, type IProduct, type ProductLike } from './product.interface.js';
 import { Product } from './product.model.js';
+import { cleanupProductFile } from './product.service.js';
 import { toAdminProduct } from './product.serializer.js';
 import type { ListQueryInput } from './product.validation.js';
 
@@ -188,6 +189,9 @@ export async function archiveProduct(productId: string, adminId: string) {
 export async function deleteProduct(productId: string) {
   const product = await Product.findByIdAndDelete(toProductId(productId));
   if (!product) throw new AppError(404, 'Product not found');
+
+  // Private file is kept if a paid order still references the product.
+  await cleanupProductFile(product._id, product.fileKey);
 
   return { id: product._id.toString() };
 }

@@ -15,6 +15,26 @@ export const PRODUCT_FILE_TYPES = [
 ] as const;
 export type ProductFileType = (typeof PRODUCT_FILE_TYPES)[number];
 
+/** Private digital file limits and the extensions we accept. */
+export const MAX_PRODUCT_FILE_BYTES = 50 * 1024 * 1024;
+
+export const PRODUCT_FILE_EXTENSIONS: Record<string, ProductFileType> = {
+  pdf: 'PDF',
+  zip: 'ZIP',
+  mp4: 'MP4',
+  mp3: 'MP3',
+  png: 'PNG',
+  jpg: 'JPG',
+  jpeg: 'JPG',
+  gif: 'Other',
+  webp: 'Other',
+  txt: 'Other',
+  md: 'Other',
+  csv: 'Other',
+  json: 'Other',
+  epub: 'Other',
+};
+
 /** Values stored before moderation existed. Never written again. */
 export const LEGACY_PRODUCT_STATUSES = ['draft', 'published'] as const;
 export type LegacyProductStatus = (typeof LEGACY_PRODUCT_STATUSES)[number];
@@ -36,8 +56,12 @@ export interface IProduct {
   fileType?: ProductFileType;
   /** Size of the delivered digital file, in bytes. */
   fileSizeBytes?: number;
-  /** Delivery URL - never exposed publicly, only through the download API. */
+  /** Legacy external delivery URL (older products). Not exposed publicly. */
   fileUrl?: string;
+  /** Private R2 object key - never exposed publicly. */
+  fileKey?: string;
+  fileName?: string;
+  fileMimeType?: string;
   tags?: string[];
   /** Aggregates maintained by the (future) reviews module. */
   ratingAverage?: number;
@@ -72,6 +96,7 @@ export type ProductLike = {
   fileType?: string;
   fileSizeBytes?: number;
   fileUrl?: string;
+  fileName?: string;
   tags?: string[];
   ratingAverage?: number;
   ratingCount?: number;

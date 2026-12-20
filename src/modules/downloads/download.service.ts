@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { Order } from '../orders/order.model.js';
 import { normalizeProductStatus, statusClause } from '../products/product.interface.js';
 import { Product } from '../products/product.model.js';
+import { signedDownloadUrl } from '../storage/r2.service.js';
 import type { DownloadItemDto, DownloadLinkDto } from './download.interface.js';
 import { DownloadAccess } from './download.model.js';
 
@@ -33,11 +34,13 @@ export async function requestDownload(
   const id = toProductId(productId);
 
   const product = await Product.findById(id)
-    .select('name fileUrl fileType fileSizeBytes status')
+    .select('name fileUrl fileKey fileName fileType fileSizeBytes status')
     .lean<{
       _id: Types.ObjectId;
       name: string;
       fileUrl?: string;
+      fileKey?: string;
+      fileName?: string;
       fileType?: string;
       fileSizeBytes?: number;
       status?: string;
@@ -49,7 +52,14 @@ export async function requestDownload(
   if (!(await hasPaidPurchase(buyerId, id))) {
     throw new AppError(403, 'You have not purchased this product');
   }
-  if (!product.fileUrl) {
+  let fileUrl: string;
+  if (product.fileKey) {
+    // Private R2 object: a short-lived signed URL is generated per request.
+    fileUrl = await signedDownloadUrl(product.fileKey, product.fileName);
+  } else if (product.fileUrl) {
+    // Legacy products stored an external delivery URL.
+    fileUrl = product.fileUrl;
+  } else {
     throw new AppError(409, 'This product has no downloadable file yet');
   }
 
@@ -62,7 +72,7 @@ export async function requestDownload(
   return {
     productId: id.toString(),
     name: product.name,
-    fileUrl: product.fileUrl,
+    fileUrl,
     fileType: product.fileType ?? null,
     fileSizeBytes: product.fileSizeBytes ?? null,
   };

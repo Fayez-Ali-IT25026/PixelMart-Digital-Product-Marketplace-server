@@ -1,9 +1,17 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
 import { escapeRegex } from '../../utils/query.js';
 import { Order } from '../orders/order.model.js';
-import { normalizeProductStatus, statusClause } from './product.interface.js';
+import { deleteFile, uploadFile } from '../storage/r2.service.js';
+import {
+  MAX_PRODUCT_FILE_BYTES,
+  PRODUCT_FILE_EXTENSIONS,
+  normalizeProductStatus,
+  statusClause,
+} from './product.interface.js';
 import { Product } from './product.model.js';
 import { toSellerProduct } from './product.serializer.js';
 import type {
@@ -107,6 +115,69 @@ export async function updateProduct(
   return toSellerProduct(product);
 }
 
+/**
+ * Stores a seller's digital file privately and records only its R2 key and
+ * metadata. The old object is removed only after the new one is referenced.
+ */
+export async function attachProductFile(
+  sellerId: Types.ObjectId,
+  productId: Types.ObjectId,
+  file: Express.Multer.File
+) {
+  const product = await Product.findOne({ _id: productId, sellerId });
+  if (!product) throw new AppError(404, 'Product not found');
+
+  if (!file?.buffer?.length) throw new AppError(400, 'No file provided');
+  if (file.size > MAX_PRODUCT_FILE_BYTES) {
+    throw new AppError(400, 'File is too large (max 50 MB)');
+  }
+
+  const extension = (file.originalname.split('.').pop() ?? '').toLowerCase();
+  const fileType = PRODUCT_FILE_EXTENSIONS[extension];
+  if (!fileType) {
+    throw new AppError(400, 'Unsupported file type');
+  }
+
+  const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
+  const key = `products/${product._id.toString()}/${randomUUID()}-${safeName}`;
+
+  await uploadFile(key, file.buffer, file.mimetype || 'application/octet-stream');
+
+  const previousKey = product.fileKey;
+  product.fileKey = key;
+  product.fileName = file.originalname.slice(0, 200);
+  product.fileMimeType = file.mimetype;
+  product.fileSizeBytes = file.size;
+  product.fileType = fileType;
+  await product.save();
+
+  // The new file is safely stored and referenced - now drop the old one.
+  if (previousKey && previousKey !== key) {
+    await deleteFile(previousKey);
+  }
+
+  return toSellerProduct(product);
+}
+
+/** Removes a private file only when no paid order still references it. */
+export async function cleanupProductFile(
+  productId: Types.ObjectId,
+  fileKey?: string
+) {
+  if (!fileKey) return;
+
+  const hasPaidOrders = Boolean(
+    await Order.exists({ status: 'paid', 'items.productId': productId })
+  );
+  if (hasPaidOrders) {
+    // Paid content is kept rather than silently removed from purchase history.
+    console.warn('Keeping product file referenced by paid orders:', fileKey);
+    return;
+  }
+
+  await deleteFile(fileKey);
+}
+
 export async function deleteProduct(sellerId: Types.ObjectId, productId: Types.ObjectId) {
   const product = await Product.findOne({ _id: productId, sellerId });
   if (!product) throw new AppError(404, 'Product not found');
@@ -115,6 +186,10 @@ export async function deleteProduct(sellerId: Types.ObjectId, productId: Types.O
     throw new AppError(409, 'Archived products can only be deleted by an admin');
   }
 
+  const id = product._id.toString();
+  const fileKey = product.fileKey;
   await product.deleteOne();
-  return { id: product._id.toString() };
+  await cleanupProductFile(product._id, fileKey);
+
+  return { id };
 }

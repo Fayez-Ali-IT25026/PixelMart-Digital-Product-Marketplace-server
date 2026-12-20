@@ -15,6 +15,11 @@ interface EnvConfig {
   /** Gemini API key for AI product recommendations (empty when not set). */
   GEMINI_API_KEY: string;
   GEMINI_MODEL: string;
+  /** Cloudflare R2 (S3-compatible) private file storage. */
+  R2_ACCOUNT_ID: string;
+  R2_ACCESS_KEY_ID: string;
+  R2_SECRET_ACCESS_KEY: string;
+  R2_BUCKET_NAME: string;
 }
 
 function required(name: string): string {
@@ -44,6 +49,10 @@ const env: EnvConfig = {
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-helium',
+  R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID || '',
+  R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID || '',
+  R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY || '',
+  R2_BUCKET_NAME: process.env.R2_BUCKET_NAME || '',
 };
 
 export default env;

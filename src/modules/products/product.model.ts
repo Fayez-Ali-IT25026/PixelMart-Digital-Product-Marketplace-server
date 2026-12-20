@@ -28,6 +28,10 @@ const productSchema = new Schema<IProduct>(
     fileType: { type: String, enum: PRODUCT_FILE_TYPES },
     fileSizeBytes: { type: Number, min: 0 },
     fileUrl: { type: String, trim: true },
+    // Private R2 object key + metadata; the public API never returns these.
+    fileKey: { type: String, trim: true },
+    fileName: { type: String, trim: true },
+    fileMimeType: { type: String, trim: true },
     tags: { type: [String], default: [] },
     // Aggregates for the explore filters; filled by the reviews module later.
     ratingAverage: { type: Number, default: 0, min: 0, max: 5 },
