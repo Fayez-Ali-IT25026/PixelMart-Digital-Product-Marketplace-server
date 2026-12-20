@@ -138,18 +138,37 @@ export async function attachProductFile(
     throw new AppError(400, 'Unsupported file type');
   }
 
+  if (!matchesDeclaredType(extension, file.buffer)) {
+    throw new AppError(400, 'File content does not match its type');
+  }
+
   const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
   const key = `products/${product._id.toString()}/${randomUUID()}-${safeName}`;
 
   await uploadFile(key, file.buffer, file.mimetype || 'application/octet-stream');
 
   const previousKey = product.fileKey;
-  product.fileKey = key;
-  product.fileName = file.originalname.slice(0, 200);
-  product.fileMimeType = file.mimetype;
-  product.fileSizeBytes = file.size;
-  product.fileType = fileType;
-  await product.save();
+  try {
+    product.fileKey = key;
+    product.fileName = file.originalname.slice(0, 200);
+    product.fileMimeType = file.mimetype;
+    product.fileSizeBytes = file.size;
+    product.fileType = fileType;
+
+    // A new file is new content: an approved/rejected listing must be
+    // reviewed again instead of keeping its old approval.
+    if (['approved', 'rejected'].includes(normalizeProductStatus(product.status))) {
+      product.status = 'pending';
+      product.reviewedAt = undefined;
+      product.reviewedBy = undefined;
+    }
+
+    await product.save();
+  } catch (error) {
+    // The DB write failed, so nothing references the new object - remove it.
+    await deleteFile(key);
+    throw error;
+  }
 
   // The new file is safely stored and referenced - now drop the old one.
   if (previousKey && previousKey !== key) {
@@ -157,6 +176,41 @@ export async function attachProductFile(
   }
 
   return toSellerProduct(product);
+}
+
+/** Cheap magic-byte check so a renamed executable can't pass as a PDF. */
+function matchesDeclaredType(extension: string, buffer: Buffer) {
+  const startsWith = (bytes: number[]) =>
+    bytes.every((byte, index) => buffer[index] === byte);
+
+  switch (extension) {
+    case 'pdf':
+      return buffer.subarray(0, 4).toString('latin1') === '%PDF';
+    case 'zip':
+      return startsWith([0x50, 0x4b]);
+    case 'png':
+      return startsWith([0x89, 0x50, 0x4e, 0x47]);
+    case 'jpg':
+    case 'jpeg':
+      return startsWith([0xff, 0xd8, 0xff]);
+    case 'gif':
+      return buffer.subarray(0, 4).toString('latin1') === 'GIF8';
+    case 'webp':
+      return (
+        buffer.subarray(0, 4).toString('latin1') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('latin1') === 'WEBP'
+      );
+    case 'mp3':
+      return (
+        buffer.subarray(0, 3).toString('latin1') === 'ID3' ||
+        (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
+      );
+    case 'mp4':
+      return buffer.subarray(4, 8).toString('latin1') === 'ftyp';
+    default:
+      // Text-like formats have no reliable signature.
+      return true;
+  }
 }
 
 /** Removes a private file only when no paid order still references it. */
@@ -189,7 +243,10 @@ export async function deleteProduct(sellerId: Types.ObjectId, productId: Types.O
   const id = product._id.toString();
   const fileKey = product.fileKey;
   await product.deleteOne();
-  await cleanupProductFile(product._id, fileKey);
+  // The product is already gone - cleanup must not turn this into a failure.
+  await cleanupProductFile(product._id, fileKey).catch((error) => {
+    console.error('Failed to clean up product file:', error);
+  });
 
   return { id };
 }

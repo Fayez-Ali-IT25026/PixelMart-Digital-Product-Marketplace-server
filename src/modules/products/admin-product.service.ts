@@ -191,7 +191,9 @@ export async function deleteProduct(productId: string) {
   if (!product) throw new AppError(404, 'Product not found');
 
   // Private file is kept if a paid order still references the product.
-  await cleanupProductFile(product._id, product.fileKey);
+  await cleanupProductFile(product._id, product.fileKey).catch((error) => {
+    console.error('Failed to clean up product file:', error);
+  });
 
   return { id: product._id.toString() };
 }
