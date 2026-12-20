@@ -61,7 +61,9 @@ export const publicListQuerySchema = z
       .trim()
       .regex(/^[a-f\d]{24}$/i, 'Invalid seller id')
       .optional(),
-    sort: z.enum(['newest', 'price-asc', 'price-desc']).default('newest'),
+    sort: z
+      .enum(['newest', 'price-asc', 'price-desc', 'popular'])
+      .default('newest'),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(12),
   })

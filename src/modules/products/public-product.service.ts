@@ -78,22 +78,50 @@ export async function listPublicProducts(query: PublicListQueryInput) {
       ? { effectivePrice: 1 }
       : sort === 'price-desc'
         ? { effectivePrice: -1 }
-        : { createdAt: -1 };
+        : sort === 'popular'
+          ? { salesCount: -1, createdAt: -1 }
+          : { createdAt: -1 };
+
+  type ProductPipeline = NonNullable<Parameters<typeof Product.aggregate>[0]>;
+  const pipeline: ProductPipeline = [
+    { $match: match },
+    { $addFields: { effectivePrice: EFFECTIVE_PRICE } },
+  ];
+
+  if (sort === 'popular') {
+    // Units sold, counted only from paid orders (never pending/cancelled).
+    pipeline.push({
+      $lookup: {
+        from: 'orders',
+        let: { productId: '$_id' },
+        pipeline: [
+          { $match: { status: 'paid' } },
+          { $unwind: '$items' },
+          { $match: { $expr: { $eq: ['$items.productId', '$$productId'] } } },
+          { $group: { _id: null, sold: { $sum: '$items.quantity' } } },
+        ],
+        as: 'salesInfo',
+      },
+    });
+    pipeline.push({
+      $addFields: {
+        salesCount: { $ifNull: [{ $first: '$salesInfo.sold' }, 0] },
+      },
+    });
+  }
+
+  pipeline.push({ $sort: sortStage });
+  pipeline.push({
+    $facet: {
+      items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+      total: [{ $count: 'count' }],
+    },
+  });
 
   const [result] = await Product.aggregate<{
     items: ProductLike[];
     total: Array<{ count: number }>;
-  }>([
-    { $match: match },
-    { $addFields: { effectivePrice: EFFECTIVE_PRICE } },
-    { $sort: sortStage },
-    {
-      $facet: {
-        items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
-        total: [{ $count: 'count' }],
-      },
-    },
-  ]);
+  }>(pipeline);
 
   const products = result?.items ?? [];
   const total = result?.total[0]?.count ?? 0;
