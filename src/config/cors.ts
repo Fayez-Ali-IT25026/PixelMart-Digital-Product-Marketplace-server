@@ -8,10 +8,21 @@ const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 
 /**
  * The single source of truth for browser origins allowed to call the API.
- * Production origins come from CLIENT_ORIGINS (comma separated).
+ * Production/preview origins come from CLIENT_ORIGINS (comma separated);
+ * local development origins stay available outside production.
  */
-export const allowedOrigins =
-  env.CLIENT_ORIGINS.length > 0 ? env.CLIENT_ORIGINS : DEV_ORIGINS;
+export const allowedOrigins = [
+  ...new Set([
+    ...env.CLIENT_ORIGINS,
+    ...(env.NODE_ENV === 'production' ? [] : DEV_ORIGINS),
+  ]),
+];
+
+if (env.NODE_ENV === 'production' && env.CLIENT_ORIGINS.length === 0) {
+  console.warn(
+    'CLIENT_ORIGINS is not set - browser requests to this API will be blocked by CORS.'
+  );
+}
 
 function normalizeOrigin(origin: string) {
   return origin.trim().replace(/\/+$/, '');
