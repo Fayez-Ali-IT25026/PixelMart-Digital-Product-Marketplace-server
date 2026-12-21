@@ -1,6 +1,7 @@
-import express from 'express';
+import express, { type RequestHandler } from 'express';
 
 import { corsMiddleware } from './config/cors.js';
+import connectDB from './config/db.js';
 import { errorHandler, notFound } from './middleware/error-handler.js';
 import cartRoutes from './modules/cart/cart.route.js';
 import categoryRoutes from './modules/categories/category.route.js';
@@ -33,16 +34,33 @@ const app = express();
 
 app.disable('x-powered-by');
 
+/**
+ * Serverless platforms (Vercel) invoke this app directly, so the MongoDB
+ * connection must be ensured here as well - server.ts still connects first
+ * for local development.
+ */
+const ensureDB: RequestHandler = async (_req, _res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Stripe signs the exact raw request body, so this route must be registered
 // before express.json() parses it. It uses signature auth, not JWT.
 app.post(
   '/api/v1/orders/webhook',
+  ensureDB,
   express.raw({ type: 'application/json' }),
   handleStripeWebhook
 );
 
 // The only CORS middleware in the app - origin policy lives in config/cors.ts.
 app.use(corsMiddleware);
+// Every API route below needs a database connection.
+app.use(ensureDB);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
