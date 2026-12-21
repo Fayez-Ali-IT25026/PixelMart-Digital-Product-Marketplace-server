@@ -34,7 +34,7 @@ const MAX_QUANTITY = 99;
 
 /**
  * Validates the requested products and saves a pending order.
- * `buyerId` must come from the verified token (req.auth.userId) - never from
+ * `buyerId` must come from the verified token - never from
  * the request body. Product ids and quantities are the only client input, and
  * every price, seller and name is re-read from MongoDB.
  */

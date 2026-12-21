@@ -4,14 +4,10 @@ import { Types } from 'mongoose';
 
 import env from '../config/env.js';
 import { User } from '../modules/users/user.model.js';
+import type { AuthRequest } from '../types/auth-request.js';
 
 // Better Auth publishes its public signing keys at /api/auth/jwks.
 const jwks = createRemoteJWKSet(new URL(`${env.AUTH_URL}/api/auth/jwks`));
-
-export type AuthUser = {
-  userId: string;
-  role: 'buyer' | 'seller' | 'admin';
-};
 
 /**
  * Verifies the Bearer JWT issued by Better Auth (web) using its JWKS,
@@ -59,7 +55,7 @@ export const verifyToken: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    req.auth = {
+    (req as AuthRequest).auth = {
       userId: payload.sub,
       // The role comes from the database, never from client input.
       role:

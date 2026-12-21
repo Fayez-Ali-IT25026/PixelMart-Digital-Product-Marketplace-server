@@ -1,15 +1,10 @@
 import type { Request, RequestHandler } from 'express';
 
+import { authOf } from '../../types/auth-request.js';
 import { AppError } from '../../utils/app-error.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as applicationService from './seller-application.service.js';
 import { submitApplicationSchema } from './seller-application.validation.js';
-
-/** req.auth is set by verifyToken on every route that uses this controller. */
-function authOf(req: Request) {
-  if (!req.auth) throw new AppError(401, 'Authentication required');
-  return req.auth;
-}
 
 /** POST /api/v1/seller-applications - submit an application. */
 export const submitApplication: RequestHandler = async (req, res) => {

@@ -1,13 +1,14 @@
 import type { Request, RequestHandler } from 'express';
 
 import { AppError } from '../../utils/app-error.js';
+import { optionalAuth } from '../../types/auth-request.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as profileService from './profile.service.js';
 import { updateProfileSchema } from './profile.validation.js';
 
 /** The id always comes from the verified token, never from the request. */
 function userIdOf(req: Request) {
-  const userId = req.auth?.userId;
+  const userId = optionalAuth(req)?.userId;
   if (!userId) throw new AppError(401, 'Authentication required');
   return userId;
 }

@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 
 import { AppError } from '../../utils/app-error.js';
+import { authOf } from '../../types/auth-request.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as adminProductService from './admin-product.service.js';
 import { listQuerySchema, rejectProductSchema } from './product.validation.js';
@@ -13,8 +14,7 @@ function productIdOf(req: Request) {
 }
 
 function adminIdOf(req: Request) {
-  if (!req.auth) throw new AppError(401, 'Authentication required');
-  return req.auth.userId;
+  return authOf(req).userId;
 }
 
 /** GET /api/v1/admin/products */

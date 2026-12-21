@@ -1,17 +1,13 @@
 import type { Request, RequestHandler } from 'express';
 
 import { AppError } from '../../utils/app-error.js';
+import { authOf } from '../../types/auth-request.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as applicationService from './seller-application.service.js';
 import {
   listApplicationsQuerySchema,
   rejectApplicationSchema,
 } from './seller-application.validation.js';
-
-function authOf(req: Request) {
-  if (!req.auth) throw new AppError(401, 'Authentication required');
-  return req.auth;
-}
 
 function applicationIdOf(req: Request) {
   const raw = req.params.applicationId;

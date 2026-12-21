@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
+import { optionalAuth } from '../../types/auth-request.js';
 import {
   getAdminOverview,
   getBuyerOverview,
@@ -15,7 +16,7 @@ import {
 } from './dashboard.validation.js';
 
 function buyerIdOf(req: Request): Types.ObjectId {
-  const userId = req.auth?.userId;
+  const userId = optionalAuth(req)?.userId;
   if (!userId || !Types.ObjectId.isValid(userId)) {
     throw new AppError(401, 'Invalid token subject');
   }
@@ -29,7 +30,7 @@ export const getOverview: RequestHandler = async (req, res) => {
 };
 
 function sellerIdOf(req: Request): Types.ObjectId {
-  const userId = req.auth?.userId;
+  const userId = optionalAuth(req)?.userId;
   if (!userId || !Types.ObjectId.isValid(userId)) {
     throw new AppError(401, 'Invalid token subject');
   }

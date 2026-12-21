@@ -2,12 +2,13 @@ import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
+import { optionalAuth } from '../../types/auth-request.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as cartService from './cart.service.js';
 import { addCartItemSchema, updateCartItemSchema } from './cart.validation.js';
 
 function userIdOf(req: Request): Types.ObjectId {
-  const userId = req.auth?.userId;
+  const userId = optionalAuth(req)?.userId;
   if (!userId || !Types.ObjectId.isValid(userId)) {
     throw new AppError(401, 'Invalid token subject');
   }

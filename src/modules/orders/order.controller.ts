@@ -5,6 +5,7 @@ import type Stripe from 'stripe';
 import env from '../../config/env.js';
 import stripe from '../../config/stripe.js';
 import { AppError } from '../../utils/app-error.js';
+import { optionalAuth } from '../../types/auth-request.js';
 import { validationErrors } from '../../utils/validation.js';
 import * as orderService from './order.service.js';
 import {
@@ -15,7 +16,7 @@ import {
 
 /** The buyer always comes from the verified token, never from the body. */
 function buyerIdOf(req: Request): Types.ObjectId {
-  const userId = req.auth?.userId;
+  const userId = optionalAuth(req)?.userId;
   if (!userId || !Types.ObjectId.isValid(userId)) {
     throw new AppError(401, 'Invalid token subject');
   }

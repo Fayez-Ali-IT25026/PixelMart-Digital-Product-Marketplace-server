@@ -2,10 +2,11 @@ import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 
 import { AppError } from '../../utils/app-error.js';
+import { optionalAuth } from '../../types/auth-request.js';
 import * as downloadService from './download.service.js';
 
 function buyerIdOf(req: Request): Types.ObjectId {
-  const userId = req.auth?.userId;
+  const userId = optionalAuth(req)?.userId;
   if (!userId || !Types.ObjectId.isValid(userId)) {
     throw new AppError(401, 'Invalid token subject');
   }
